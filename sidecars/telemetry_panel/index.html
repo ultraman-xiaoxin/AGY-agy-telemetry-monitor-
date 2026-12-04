@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AGY 监测面板</title>
+  <script src="/preload.js"></script>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <img src="/logo.svg" alt="AGY 监测面板" class="brand-logo" />
+        <div>
+          <div class="brand-title">AGY 监测面板</div>
+          <div class="brand-sub">
+            <span id="live-dot" class="status-dot active"></span>
+            <span id="live-label">实时监测 · 2秒</span>
+            <span class="theme-badge" id="theme-badge">跟随客户端主题</span>
+            <button type="button" id="topbar-proxy-pill" class="proxy-status-pill" title="点击切换到免 TUN 代理设置">免 TUN: 检测中</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <select id="conv-select" class="select-ctrl" title="选择会话"></select>
+
+        <div class="segmented" id="scope-group" role="group" aria-label="统计范围">
+          <button type="button" data-scope="current" class="active">当前会话</button>
+          <button type="button" data-scope="all">全部会话</button>
+        </div>
+
+        <div class="segmented" id="range-group" role="group" aria-label="时间范围">
+          <button type="button" data-range="session" class="active">本会话</button>
+          <button type="button" data-range="24h">24小时</button>
+          <button type="button" data-range="7d">7天</button>
+          <button type="button" data-range="30d">30天</button>
+          <button type="button" data-range="all">全部</button>
+        </div>
+
+        <button type="button" id="currency-btn" class="btn-chip" title="切换显示币种">美元 ($)</button>
+        <button type="button" id="poll-btn" class="btn-chip" title="暂停/恢复自动刷新">暂停</button>
+        <button type="button" id="refresh-btn" class="btn-chip" title="立即刷新">刷新</button>
+        <button type="button" id="export-btn" class="btn-chip" title="导出调用明细 CSV">导出 CSV</button>
+      </div>
+    </header>
+
+    <div class="compliance-strip">
+      <span>🛡️ 只读本地监测 · 零客户端改动 · 主题自动跟随 AGY · 合规免 TUN 代理支持</span>
+      <span id="meta-summary" class="mono">正在连接监测服务...</span>
+    </div>
+
+    <section class="kpi-grid" id="kpi-grid">
+      <article class="kpi-card">
+        <div class="kpi-head">
+          <div class="kpi-label">Token 消耗总量</div>
+          <span class="kpi-icon">⚡</span>
+        </div>
+        <div class="kpi-value" id="kpi-tokens">--</div>
+        <div class="kpi-sub" id="kpi-tokens-sub">--</div>
+        <div class="token-pills" id="kpi-token-pills"></div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-head">
+          <div class="kpi-label">近期调用频次</div>
+          <span class="kpi-icon green">◎</span>
+        </div>
+        <div class="kpi-value" id="kpi-quota">--</div>
+        <div class="kpi-sub" id="kpi-quota-sub">--</div>
+        <div class="kpi-foot" id="kpi-quota-foot">5小时速率 --</div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-head">
+          <div class="kpi-label">参考估算费用</div>
+          <span class="kpi-icon purple">◈</span>
+        </div>
+        <div class="kpi-value" id="kpi-cost">--</div>
+        <div class="kpi-sub" id="kpi-cost-sub">--</div>
+        <div class="kpi-badge-row" id="kpi-cost-badge"></div>
+      </article>
+
+      <article class="kpi-card clickable" id="kpi-monitor-card" title="点击切换到调用与进程监测">
+        <div class="kpi-head">
+          <div class="kpi-label">实时 AI 调用与本地进程</div>
+          <span class="kpi-icon amber">◉</span>
+        </div>
+        <div class="kpi-value" id="kpi-monitor">--</div>
+        <div class="kpi-sub" id="kpi-monitor-sub">--</div>
+        <div class="kpi-foot">点击进入调用流与进程监视器 →</div>
+      </article>
+    </section>
+
+    <nav class="tabs" id="tab-nav">
+      <button type="button" data-tab="overview" class="active">总览</button>
+      <button type="button" data-tab="monitor">调用与进程</button>
+      <button type="button" data-tab="proxy">免 TUN 代理</button>
+      <button type="button" data-tab="heatmap">活动热力图</button>
+      <button type="button" data-tab="cost">模型参考费用</button>
+    </nav>
+
+    <main id="tab-content">
+      <!-- Overview Tab -->
+      <section class="tab-panel active" id="panel-overview">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>每日 Token 与请求趋势</h3>
+              <span class="hint">堆叠柱：输入 Token / 输出 Token · 折线：请求次数</span>
+            </div>
+            <div id="overview-trend-chart" class="chart-box"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>调用频次与速率概览</h3>
+              <span class="hint" id="quota-pace-hint">基于最近 5 小时真实本地调用统计</span>
+            </div>
+            <div id="overview-quota-bars" class="quota-list"></div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>模型消耗分布</h3>
+              <span class="hint">按 Token 总量降序</span>
+            </div>
+            <div id="overview-models-table" class="table-wrap"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>最近 AI 调用预览</h3>
+              <span class="hint">只读本地轨迹 · 含进行中 Hook 状态</span>
+            </div>
+            <div id="overview-calls-preview" class="table-wrap"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- AI Call Stream & Process Monitor Tab -->
+      <section class="tab-panel" id="panel-monitor">
+        <div class="card">
+          <div class="card-head">
+            <h3>实时 AI 调用流</h3>
+            <div class="filter-bar">
+              <input type="search" id="call-search" class="input-ctrl" placeholder="搜索模型 / 工具 / 会话..." />
+              <select id="call-model-filter" class="select-ctrl">
+                <option value="">全部模型</option>
+              </select>
+            </div>
+          </div>
+          <div id="inflight-banner" class="inflight-wrap"></div>
+          <div id="call-stream-table" class="table-wrap"></div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>本地只读进程监视器 (允许列表)</h3>
+              <span class="hint" id="proc-summary-hint">仅读取进程名、PID、内存与 CPU</span>
+            </div>
+            <div id="self-health-pills" class="token-pills" style="margin-bottom:10px"></div>
+            <div id="process-list-table" class="table-wrap"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>代理环境只读诊断与合规声明</h3>
+              <span class="hint">零流量拦截 · 仅脱敏读取标准环境变量</span>
+            </div>
+            <div id="proxy-env-box" class="proxy-box"></div>
+            <div class="card-head" style="margin-top:14px">
+              <h3>最近被动生命周期事件（Hook）</h3>
+              <span class="hint" id="hook-events-hint">0 条事件</span>
+            </div>
+            <div id="hooks-recent-list" class="hooks-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Non-TUN Proxy Assistant Tab -->
+      <section class="tab-panel" id="panel-proxy">
+        <div class="proxy-hero">
+          <div class="proxy-hero-left">
+            <div class="proxy-hero-icon">🛡️</div>
+            <div>
+              <div class="proxy-hero-title">免 TUN 代理模式 · 一键开关</div>
+              <div class="hint" id="proxy-switch-desc">开启后将自动写入用户级标准代理环境变量（含 NO_PROXY 本地回环保护）并生成启动器，零客户端修改</div>
+            </div>
+          </div>
+          <div class="proxy-hero-actions">
+            <button type="button" id="proxy-reapply-btn" class="btn-chip" title="立即重新写入并校验 HKCU 用户级代理环境变量（含 HTTPS_PROXY）">重新写入环境变量</button>
+            <button type="button" id="proxy-launch-btn" class="btn-chip" title="通过外部独立启动器立即拉起代理模式 AGY">以代理启动 AGY</button>
+            <label class="apple-switch" title="一键开启 / 关闭免 TUN 代理">
+              <input type="checkbox" id="proxy-master-toggle" />
+              <span class="apple-switch-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div id="proxy-restart-banner" class="restart-banner hidden"></div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>合规免 TUN 代理诊断与原理说明</h3>
+            <span class="hint" id="proxy-overall-badge">正在检测...</span>
+          </div>
+          <div class="hint" style="margin-bottom:10px">
+            本功能严格遵守 AGY 官方协议：<strong>零客户端文件修改、零 DLL 注入、零 TLS/MITM 流量劫持</strong>。仅通过标准环境变量（<code>HTTP_PROXY</code> / <code>HTTPS_PROXY</code> / <code>NO_PROXY</code> / <code>NODE_USE_ENV_PROXY=1</code>）及官方 Electron 启动参数（<code>--proxy-server</code> / <code>--proxy-bypass-list</code>）实现免 TUN 分流。
+          </div>
+          <div class="boundary-note">
+            <strong>免 TUN 生效条件与合规边界：</strong>
+            <ul>
+              <li>代理软件需保持运行，建议开启「系统代理」（可关闭 TUN）。</li>
+              <li>开启开关后<strong>必须完全退出 Antigravity（含系统托盘图标/后台进程）再重新打开</strong>，新进程才会继承 <code>HTTPS_PROXY</code>。</li>
+              <li>若个别 AGY 版本后台内核仍绕过标准环境变量，本插件严守官方规则红线绝不做 DLL 注入或客户端篡改；此时建议使用外部合规进程分流工具（如 Proxifier / ProxyBridge）或保持代理软件 TUN 模式。</li>
+            </ul>
+          </div>
+          <div id="proxy-checks-grid" class="check-grid"></div>
+          <div class="card-head" style="margin-top:14px">
+            <h3>自动探测到的本地代理端口 (127.0.0.1)</h3>
+            <button type="button" id="proxy-rescan-btn" class="btn-chip">重新探测</button>
+          </div>
+          <div id="proxy-detected-ports" class="token-pills"></div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>免 TUN 代理参数配置</h3>
+              <span class="hint" id="proxy-action-status">NO_PROXY 强制保留 localhost,127.0.0.1,::1 防冲突</span>
+            </div>
+            <form id="proxy-form" class="config-form">
+              <div class="form-grid">
+                <label>代理协议
+                  <select name="scheme">
+                    <option value="http">HTTP 代理 (推荐)</option>
+                    <option value="socks5">SOCKS5 代理</option>
+                  </select>
+                </label>
+                <label>代理主机地址
+                  <input type="text" name="host" placeholder="127.0.0.1" />
+                </label>
+                <label>代理端口
+                  <input type="number" min="1" max="65535" name="port" placeholder="7890" />
+                </label>
+                <label>绕过列表 (NO_PROXY)
+                  <input type="text" name="bypassList" placeholder="localhost,127.0.0.1,::1,.local" />
+                </label>
+                <label>Antigravity.exe 路径（可选）
+                  <input type="text" name="agyExecutablePath" placeholder="留空将自动探测常见安装路径" />
+                </label>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn-primary">保存并生成启动器</button>
+                <button type="button" id="proxy-test-btn" class="btn-chip">测试代理与 Google API 隧道</button>
+              </div>
+            </form>
+            <div id="proxy-test-result" class="hint" style="margin-top:8px"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>合规免 TUN 启动器与环境脚本</h3>
+              <div class="filter-bar">
+                <select id="proxy-script-select" class="select-ctrl"></select>
+                <button type="button" id="proxy-copy-btn" class="btn-chip">一键复制</button>
+                <button type="button" id="proxy-download-btn" class="btn-chip">下载脚本</button>
+              </div>
+            </div>
+            <div id="proxy-script-desc" class="hint" style="margin-bottom:6px"></div>
+            <pre id="proxy-script-preview" class="script-preview mono"></pre>
+            <div id="proxy-launchers-dir" class="hint mono" style="margin-top:6px"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Heatmap Tab -->
+      <section class="tab-panel" id="panel-heatmap">
+        <div class="insights-strip" id="heatmap-insights"></div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>84 天请求活动热力图</h3>
+            <div class="segmented" id="heatmap-metric-group">
+              <button type="button" data-metric="requests" class="active">请求次数</button>
+              <button type="button" data-metric="tokens">Token 数</button>
+              <button type="button" data-metric="costUsd">参考费用</button>
+            </div>
+          </div>
+          <div id="daily-heatmap-wrap" class="heatmap-wrap"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>7 × 24 时段活跃强度矩阵</h3>
+            <span class="hint">按本地时区星期与小时统计请求密度</span>
+          </div>
+          <div id="hourly-matrix-wrap" class="matrix-wrap"></div>
+        </div>
+      </section>
+
+      <!-- Official Model Reference Cost Tab -->
+      <section class="tab-panel" id="panel-cost">
+        <div class="card">
+          <div class="card-head">
+            <h3>每日参考估算费用趋势</h3>
+            <span class="hint">基于官方 API 公开定价计算 · 仅供参考，非官方账单</span>
+          </div>
+          <div id="cost-daily-chart" class="chart-box"></div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>模型参考费用（基于官方 API 公开定价）</h3>
+              <span class="hint" id="pricing-save-status">只读 · 美元 / 百万 Token（输入 / 缓存 / 输出）· 非官方账单</span>
+            </div>
+            <div id="cost-models-table" class="table-wrap"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>会话参考费用排行</h3>
+              <span class="hint">点击会话行可立即切换焦点</span>
+            </div>
+            <div id="cost-convs-table" class="table-wrap"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>限流 / 配额告警记录</h3>
+            <span class="hint">来自本地日志与 Stop Hook 的只读检测</span>
+          </div>
+          <div id="rate-limit-list" class="alert-list"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div id="tooltip" class="tooltip hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { calculateTurnCost, loadConfig, matchModelSpec, saveConfig } from '../core/pricing.mjs';
+
+test('matchModelSpec resolves official API pricing for Gemini 4, 3.x, 2.5, and Claude models', () => {
+  const hydrogen = matchModelSpec('gemini-4-hydrogen-high');
+  assert.equal(hydrogen.key, 'gemini-4-hydrogen');
+  assert.equal(hydrogen.inputPer1M, 1.5);
+  assert.equal(hydrogen.cacheReadPer1M, 0.075);
+  assert.equal(hydrogen.outputPer1M, 7.5);
+
+  const neon = matchModelSpec('gemini-4-neon-high');
+  assert.equal(neon.key, 'gemini-4-neon');
+  assert.equal(neon.inputPer1M, 3.0);
+  assert.equal(neon.cacheReadPer1M, 0.15);
+  assert.equal(neon.outputPer1M, 15.0);
+
+  const carbon = matchModelSpec('gemini-4-carbon');
+  assert.equal(carbon.key, 'gemini-4-carbon');
+  assert.equal(carbon.inputPer1M, 4.0);
+  assert.equal(carbon.outputPer1M, 20.0);
+
+  const opus55 = matchModelSpec('claude-opus-5.5');
+  assert.equal(opus55.key, 'claude-opus-5-5');
+  assert.equal(opus55.inputPer1M, 4.0);
+  assert.equal(opus55.cacheReadPer1M, 0.2);
+  assert.equal(opus55.outputPer1M, 20.0);
+
+  const sonnet55 = matchModelSpec('claude-sonnet-5-5');
+  assert.equal(sonnet55.key, 'claude-sonnet-5-5');
+  assert.equal(sonnet55.inputPer1M, 2.0);
+  assert.equal(sonnet55.cacheReadPer1M, 0.1);
+  assert.equal(sonnet55.outputPer1M, 10.0);
+
+  const res = calculateTurnCost({
+    model: 'gemini-4-neon-high',
+    inputTokens: 100_000,
+    cacheReadTokens: 900_000,
+    outputTokens: 10_000,
+  });
+
+  // input: 0.1 * 3.00 = 0.30; cacheRead: 0.9 * 0.15 = 0.135; output: 0.01 * 15 = 0.15 => 0.585
+  assert.ok(Math.abs(res.totalCost - 0.585) < 1e-9);
+});
+
+test('loadConfig and saveConfig ignore legacy custom pricing overrides and enforce official API rates', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-cfg3-'));
+  try {
+    writeFileSync(
+      join(dir, 'config.json'),
+      JSON.stringify({
+        currency: 'USD',
+        modelPricingOverrides: {
+          'gemini-4-neon': { inputPer1M: 999, cacheReadPer1M: 88, outputPer1M: 9999 },
+        },
+      }),
+      'utf-8'
+    );
+
+    const initial = loadConfig(dir);
+    assert.equal(initial.currency, 'USD');
+    assert.equal('modelPricingOverrides' in initial, false);
+    assert.equal(matchModelSpec('gemini-4-neon-high', initial).inputPer1M, 3.0);
+
+    const saved = saveConfig(dir, {
+      currency: 'CNY',
+      modelPricingOverrides: {
+        'gemini-4-hydrogen': { inputPer1M: 777, cacheReadPer1M: 77, outputPer1M: 7777 },
+      },
+      proxyAssistant: { enabled: true, port: 7897 },
+    });
+    assert.equal(saved.currency, 'CNY');
+    assert.equal('modelPricingOverrides' in saved, false);
+    assert.equal(saved.proxyAssistant.port, 7897);
+
+    const reloaded = loadConfig(dir);
+    assert.deepEqual(reloaded, saved);
+    assert.equal(matchModelSpec('gemini-4-hydrogen-high', reloaded).inputPer1M, 1.5);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

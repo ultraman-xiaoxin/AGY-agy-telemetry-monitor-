@@ -1,0 +1,115 @@
+/**
+ * Persistent JSONL store for passive lifecycle hook telemetry events
+ * stored solely inside `${PLUGIN_DATA}/hooks_events.jsonl`.
+ */
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { safeStat } from './paths.mjs';
+
+const MAX_HOOKS_BYTES = 5 * 1024 * 1024;
+const ROTATE_KEEP_LINES = 2000;
+
+/**
+ * Append one passive hook event to `<dataDir>/hooks_events.jsonl` with auto-rotation.
+ * @param {string} dataDir
+ * @param {Record<string, unknown>} event
+ */
+export function appendHookEvent(dataDir, event) {
+  if (!dataDir || !event || typeof event !== 'object') return;
+  mkdirSync(dataDir, { recursive: true });
+  const filePath = join(dataDir, 'hooks_events.jsonl');
+  const line = `${JSON.stringify(event)}\n`;
+  appendFileSync(filePath, line, 'utf-8');
+
+  const st = safeStat(filePath);
+  if (st && st.size > MAX_HOOKS_BYTES) {
+    try {
+      const lines = readFileSync(filePath, 'utf-8').split('\n').filter(Boolean);
+      const kept = lines.slice(-ROTATE_KEEP_LINES);
+      writeFileSync(filePath, `${kept.join('\n')}\n`, 'utf-8');
+    } catch {
+      // Never throw on rotation
+    }
+  }
+}
+
+/**
+ * Read up to `limit` recent hook events and derive per-conversation runtime status.
+ * @param {string} dataDir
+ * @param {number} limit
+ */
+export function readHookEvents(dataDir, limit = 5000) {
+  const empty = { events: [], byConversation: {}, totalEvents: 0, quotaEvents: [] };
+  if (!dataDir) return empty;
+  const filePath = join(dataDir, 'hooks_events.jsonl');
+  if (!existsSync(filePath)) return empty;
+
+  let lines;
+  try {
+    lines = readFileSync(filePath, 'utf-8').split('\n').filter(Boolean);
+  } catch {
+    return empty;
+  }
+
+  const sliced = lines.slice(-limit);
+  const events = [];
+  const byConversation = {};
+  const quotaEvents = [];
+
+  for (const line of sliced) {
+    let ev;
+    try {
+      ev = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!ev || typeof ev !== 'object') continue;
+    events.push(ev);
+
+    const cid = ev.conversationId;
+    if (cid) {
+      if (!byConversation[cid]) {
+        byConversation[cid] = {
+          lastEvent: null,
+          lastTs: null,
+          lastTool: null,
+          lastTerminationReason: null,
+          fullyIdle: true,
+          hookEventCount: 0,
+        };
+      }
+      const state = byConversation[cid];
+      state.hookEventCount += 1;
+      state.lastEvent = ev.hookEventName || state.lastEvent;
+      state.lastTs = ev.ts || state.lastTs;
+      if (ev.toolName) state.lastTool = ev.toolName;
+      if (ev.hookEventName === 'PreInvocation') state.fullyIdle = false;
+      if (ev.hookEventName === 'Stop') {
+        state.fullyIdle = ev.fullyIdle !== false;
+        state.lastTerminationReason = ev.terminationReason || null;
+      }
+    }
+
+    const reason = String(ev.terminationReason || '');
+    const err = String(ev.error || '');
+    if (
+      /MAX_TOKEN_BUDGET_EXCEEDED|MAX_INVOCATIONS|MAX_FORCED_INVOCATIONS/i.test(reason) ||
+      /RESOURCE_EXHAUSTED|quota|\b429\b|rate.?limit/i.test(err)
+    ) {
+      quotaEvents.push({
+        conversationId: cid || null,
+        stepIndex: Number(ev.stepIdx) || 0,
+        createdAt: ev.ts || null,
+        source: 'hook',
+        excerpt: reason ? `Stop: ${reason}${err ? ` (${err})` : ''}` : err.slice(0, 180),
+      });
+    }
+  }
+
+  return {
+    events,
+    byConversation,
+    totalEvents: events.length,
+    quotaEvents,
+  };
+}
