@@ -1,4 +1,4 @@
-# 数据模型与接口契约 (`DATA_MODEL.md` · v2.3.1)
+# 数据模型与接口契约 (`DATA_MODEL.md` · v2.4.0)
 
 ## 1. `GET /api/telemetry` 响应模型
 

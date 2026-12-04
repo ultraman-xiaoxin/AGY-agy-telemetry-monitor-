@@ -9,7 +9,7 @@
 | 项目属性 | 当前值 |
 | :--- | :--- |
 | **项目名称** | `agy-telemetry-monitor`（展示名：**AGY 监测面板**） |
-| **当前版本** | `v2.3.1` |
+| **当前版本** | `v2.4.0` |
 | **源码仓库路径** | `E:\agy-telemetry-monitor\`（独立项目） |
 | **全局安装路径** | `C:\Users\27805\.gemini\config\plugins\agy-telemetry-monitor\` |
 | **技术栈** | Node.js >= 20 原生 ESM、零外部 npm 依赖、原生 HTML/CSS/SVG/JS（IIFE） |
@@ -34,10 +34,13 @@
 - **v2.3.0（修复免 TUN 写入失效 + 精简为官方 API 只读定价）**：
   - 移除无意义的 `本地额度阈值与币种设置` 表单及自定义单价编辑器，`core/pricing.mjs` 全面升级为基于官方 API 公开定价的只读模型目录（新增 `gemini-4-hydrogen`、`gemini-4-carbon`、`gemini-4-argon`、`gemini-3.8-flash`、`gemini-3.1-pro`、`claude-opus-5-5`、`claude-sonnet-5-5` 等，修正 `gemini-4-neon`）。
   - 新增 `detectUserProxyEnv()` 与 `checks.userEnvPersisted` 诊断项、新增「重新写入环境变量」按钮与 Electron 单实例完全退出重开提示横幅，并明示合规边界。
-- **v2.3.1（根治免 TUN PowerShell 语法解析失败 + 隧道验证）**：
+- **v2.3.0 → v2.3.1（根治免 TUN PowerShell 语法解析失败 + 隧道验证）**：
   - 修复 `WM_SETTINGCHANGE_BROADCAST_PS` 单行拼接缺少分号导致 PowerShell 5.1 整段报 `ParserError` 退出的致命 Bug；所有写入/清理命令改用严格多行脚本 + UTF-16LE `-EncodedCommand`。
   - 修复 `POST /api/proxy/toggle` 先落盘 `enabled: true` 后写系统的误导问题，失败时自动回滚并保留 `lastError` 在面板醒目展示。
   - 新增 `verifyProxyTunnel` 支持检测代理到 `generativelanguage.googleapis.com:443` 的 HTTP `CONNECT` 隧道，规范 `--proxy-bypass-list` 为 Chromium 格式（`*.local;<local>`），并补充真实 Windows PowerShell AST 语法验证测试。
+- **v2.4.0（现代极简 Bento UI 重构 + 丝滑视图过渡动效）**：
+  - 依据 Modern Web Guidance 最佳实践全面重构 `index.html`、`styles.css`、`app.js` 为极简 Bento 工作台风格：基于 `@container` 在宽屏左侧导航栏与窄 Sidecar 顶部胶囊间自适应切换；新增 4 列发丝分割一体化 KPI Bento 条、分段微块进度条（`.block-meter`）、极简双行列表及高亮高峰胶囊。
+  - 引入 View Transitions API（`startViewTransition` + 焦点路由）、`@starting-style` + `transition-behavior: allow-discrete` 入场退场动效、合成器级柱状图/微块交错动效、`color-scheme: light dark` 与 `prefers-reduced-motion` 完整支持，同时保留原生 AGY 主题自动跟随与翡翠绿热力图。
 
 ---
 

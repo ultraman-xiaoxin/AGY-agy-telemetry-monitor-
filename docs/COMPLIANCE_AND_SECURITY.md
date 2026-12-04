@@ -1,4 +1,4 @@
-# 合规性与安全设计 (`COMPLIANCE_AND_SECURITY.md` · v2.3.1)
+# 合规性与安全设计 (`COMPLIANCE_AND_SECURITY.md` · v2.4.0)
 
 本插件严格遵循“**零客户端修改、零违规注入、防封号**”的工程原则，所有功能均只使用 Google Antigravity 与操作系统官方支持的标准机制。
 

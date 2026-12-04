@@ -1,10 +1,10 @@
-# AGY 监测面板 (`agy-telemetry-monitor` v2.3.1)
+# AGY 监测面板 (`agy-telemetry-monitor` v2.4.0)
 
 面向 Google Antigravity (AGY) 的**官方合规本地只读监测与免 TUN 代理助手插件**。聚焦提供 AGY 原生之外的量化分析、客户端主题原生同步、实时 AI 调用流、本地进程只读监视，以及零客户端修改的**免 TUN 代理助手**。
 
 ---
 
-## v2.3.1 核心特性
+## v2.4.0 核心特性
 
 1. **Token 消耗与趋势分析**：统计多会话/单会话输入输出 Token、均次消耗与每日堆叠趋势图，支持一键导出中文表头 CSV / JSON 报表。
 2. **近期调用频次与限流监测**：统计近 5 小时 / 今日 / 本月真实请求次数、5 小时调用速率与每日预计请求数，捕捉本地 `429` / `RESOURCE_EXHAUSTED` / `MAX_TOKEN_BUDGET_EXCEEDED` 告警。
@@ -18,7 +18,7 @@
    - 自动只读探测系统代理（WinINET / `scutil`）、用户级环境变量完整度与本机 `127.0.0.1` 常见代理端口，并提供一键 TCP 连通性测速。
    - **强制回环保护与重启提示**：自动确保 `NO_PROXY` 包含 `localhost,127.0.0.1,::1`，并在 Electron 单实例未完全重启时显示明确退出重开横幅。
    - **零客户端修改的免 TUN 方案**：自动生成并支持复制/下载独立启动脚本（`launch-agy-proxy.bat`、`launch-agy-proxy.ps1`、`apply-user-env.ps1`、`clear-user-env.ps1`、`agy-proxy-env.sh`），**绝不做 DLL 注入或 MITM TLS 流量劫持**。
-7. **原生跟随 AGY 客户端主题 & Apple 风格 UI**：通过 AGY `/preload.js` 同步宿主 CSS Token 与亮度探测自动切换深浅色。
+7. **现代极简 Bento 工作台 & 原生跟随 AGY 主题**：基于 `@container` 容器查询自适应 Sidecar 窄侧栏与宽屏双栏工作台，集成 View Transitions 丝滑标签切换、`@starting-style` 动画、分段微块进度条及 `/preload.js` 宿主深浅色原生同步。
 
 ---
 

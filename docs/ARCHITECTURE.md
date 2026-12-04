@@ -1,4 +1,4 @@
-# 系统架构设计 (`ARCHITECTURE.md` · v2.3.1)
+# 系统架构设计 (`ARCHITECTURE.md` · v2.4.0)
 
 ## 1. 聚焦原则与设计边界
 
@@ -15,7 +15,7 @@ flowchart LR
         AgentChat["Agent 对话 + MCP Client"]
     end
 
-    subgraph Plugin["agy-telemetry-monitor v2.3.1"]
+    subgraph Plugin["agy-telemetry-monitor v2.4.0"]
         Collector["hooks/collector.mjs"]
         PluginData["${PLUGIN_DATA} (config.json / hooks_events.jsonl / proxy-launchers/)"]
         ProcMon["core/process-monitor.mjs (允许列表 OS 进程 + 脱敏代理环境)"]

@@ -74,6 +74,8 @@ test('sidecar HTTP server v2 serves UI, /preload.js, ETag telemetry, processes, 
     const html = await htmlResp.text();
     assert.match(html, /\/preload\.js/);
     assert.match(html, /<script src="\/app\.js"><\/script>/);
+    assert.match(html, /<meta name="color-scheme" content="light dark"/);
+    assert.match(html, /bento-shell/);
     assert.match(html, /proxy-master-toggle/);
     assert.match(html, /proxy-reapply-btn/);
     assert.match(html, /proxy-restart-banner/);
@@ -86,6 +88,12 @@ test('sidecar HTTP server v2 serves UI, /preload.js, ETag telemetry, processes, 
     assert.match(css, /#22c55e/);
     assert.match(css, /#39d353/);
     assert.match(css, /\.apple-switch/);
+    assert.match(css, /@container/);
+    assert.match(css, /@starting-style/);
+
+    const js = await (await fetch(`${base}/app\.js`)).text();
+    assert.match(js, /startViewTransition/);
+    assert.match(js, /renderBlockMeter/);
 
     // Verify all registered route handlers are strictly synchronous (sidecar_sdk compatibility)
     for (const r of app.routes) {

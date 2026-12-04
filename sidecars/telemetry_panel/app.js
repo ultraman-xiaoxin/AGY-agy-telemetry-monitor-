@@ -2,1095 +2,1222 @@
   'use strict';
 
   const state = {
-  conversationId: window.sidecar?.conversationId || '',
-  scope: 'current',
-  range: 'session',
-  currency: null,
-  heatmapMetric: 'requests',
-  callSearch: '',
-  callModel: '',
-  polling: true,
-  etag: '',
-  snapshot: null,
-  proxyStatus: null,
-  selectedScript: 'launch-agy-proxy.bat',
-  activeTab: 'overview',
-};
+    conversationId: window.sidecar?.conversationId || '',
+    scope: 'current',
+    range: 'session',
+    currency: null,
+    heatmapMetric: 'requests',
+    callSearch: '',
+    callModel: '',
+    polling: true,
+    etag: '',
+    snapshot: null,
+    proxyStatus: null,
+    selectedScript: 'launch-agy-proxy.bat',
+    activeTab: 'overview',
+  };
 
-const HOOK_EVENT_LABELS = {
-  SessionStart: '会话启动',
-  PreInvocation: '模型调用中',
-  PostInvocation: '模型响应完成',
-  PostToolUse: '工具调用完成',
-  Stop: '轮次结束',
-};
+  const TAB_META = {
+    overview: {
+      title: '总览',
+      sub: '跨会话 Token 消耗、调用频次、官方参考费用与最近活动一览',
+    },
+    monitor: {
+      title: '调用与进程',
+      sub: '实时 AI 模型调用流、进行中 Hook 状态与本地允许列表进程资源监视',
+    },
+    heatmap: {
+      title: '活动热力图',
+      sub: '84 天活跃密度日历与 7×24 小时时段分布强度矩阵',
+    },
+    cost: {
+      title: '模型参考费用',
+      sub: '基于各模型官方 API 公开定价的本地参考估算费用（非官方账单）',
+    },
+    proxy: {
+      title: '免 TUN 代理',
+      sub: '零客户端修改的一键用户级代理环境变量管理、端口探测与启动器生成',
+    },
+  };
 
-const ALERT_SOURCE_LABELS = {
-  transcript: '会话日志',
-  hook: '生命周期钩子',
-};
+  const HOOK_EVENT_LABELS = {
+    SessionStart: '会话启动',
+    PreInvocation: '模型调用中',
+    PostInvocation: '模型响应完成',
+    PostToolUse: '工具调用完成',
+    Stop: '轮次结束',
+  };
 
-const $ = (sel) => document.querySelector(sel);
-const $$ = (sel) => [...document.querySelectorAll(sel)];
-const on = (sel, ev, fn) => {
-  const el = $(sel);
-  if (el) el.addEventListener(ev, fn);
-};
+  const ALERT_SOURCE_LABELS = {
+    transcript: '会话日志',
+    hook: '生命周期钩子',
+  };
 
-async function sidecarFetch(path, init = {}) {
-  const f = window.sidecar?.fetch ? window.sidecar.fetch.bind(window.sidecar) : fetch;
-  return f(path, init);
-}
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => [...document.querySelectorAll(sel)];
+  const on = (sel, ev, fn) => {
+    const el = $(sel);
+    if (el) el.addEventListener(ev, fn);
+  };
 
-// ---------- Native AGY Client Theme Sync ----------
-function syncScheme() {
-  const rootStyle = document.documentElement.style;
-  const hasHostBg = Boolean(rootStyle.getPropertyValue('--background'));
-  let theme = null;
+  async function sidecarFetch(path, init = {}) {
+    const f = window.sidecar?.fetch ? window.sidecar.fetch.bind(window.sidecar) : fetch;
+    return f(path, init);
+  }
 
-  if (hasHostBg) {
-    const probe = document.createElement('span');
-    probe.style.cssText = 'position:absolute;visibility:hidden;color:var(--background, #f7f7f8)';
-    document.documentElement.appendChild(probe);
-    const c = getComputedStyle(probe).color;
-    probe.remove();
-    const nums = (c.match(/[\d.]+/g) || []).map(Number);
-    if (nums.length >= 3) {
-      const scale = c.startsWith('color(') ? 1 : 255;
-      const [r, g, b] = nums.slice(0, 3).map((v) => v / scale);
-      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      theme = lum < 0.5 ? 'dark' : 'light';
+  // ---------- Native AGY Client Theme Sync ----------
+  function syncScheme() {
+    const rootStyle = document.documentElement.style;
+    const hasHostBg = Boolean(rootStyle.getPropertyValue('--background'));
+    let theme = null;
+
+    if (hasHostBg) {
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute;visibility:hidden;color:var(--background, #f7f7f8)';
+      document.documentElement.appendChild(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      const nums = (c.match(/[\d.]+/g) || []).map(Number);
+      if (nums.length >= 3) {
+        const scale = c.startsWith('color(') ? 1 : 255;
+        const [r, g, b] = nums.slice(0, 3).map((v) => v / scale);
+        const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        theme = lum < 0.5 ? 'dark' : 'light';
+      }
+    } else if (window.matchMedia) {
+      theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     }
-  } else if (window.matchMedia) {
-    theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+
+    if (theme && document.documentElement.dataset.theme !== theme) {
+      document.documentElement.dataset.theme = theme;
+    }
+    const badge = $('#theme-badge');
+    if (badge) {
+      badge.textContent = hasHostBg
+        ? `跟随 AGY 主题 (${theme === 'dark' ? '深色' : '浅色'})`
+        : `跟随系统主题 (${theme === 'dark' ? '深色' : '浅色'})`;
+    }
   }
 
-  if (theme && document.documentElement.dataset.theme !== theme) {
-    document.documentElement.dataset.theme = theme;
-  }
-  const badge = $('#theme-badge');
-  if (badge) {
-    badge.textContent = hasHostBg
-      ? `跟随 AGY 主题 (${theme === 'dark' ? '深色' : '浅色'})`
-      : `跟随系统主题 (${theme === 'dark' ? '深色' : '浅色'})`;
-  }
-}
-
-syncScheme();
-new MutationObserver(() => syncScheme()).observe(document.documentElement, {
-  attributes: true,
-  attributeFilter: ['style'],
-});
-if (window.matchMedia) {
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => syncScheme());
-}
-
-const fmtInt = (n) => Number(n || 0).toLocaleString('en-US');
-const fmtCompact = (n) => {
-  const num = Number(n || 0);
-  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(2)}M`;
-  if (num >= 1_000) return `${(num / 1_000).toFixed(1)}K`;
-  return String(num);
-};
-
-function esc(str) {
-  return String(str ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
-
-function fmtMoney(usd, snap) {
-  const cur = state.currency || snap?.config?.currency || 'USD';
-  const rate = snap?.config?.usdToCnyRate || 7.25;
-  const val = cur === 'CNY' ? Number(usd || 0) * rate : Number(usd || 0);
-  const symbol = cur === 'CNY' ? '¥' : '$';
-  return `${symbol}${val.toFixed(val >= 1 ? 3 : 4)}`;
-}
-
-function fmtTime(iso) {
-  if (!iso) return '-';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleTimeString('zh-CN', { hour12: false });
-}
-
-function quotaTone(pct) {
-  if (pct >= 90) return 'bad';
-  if (pct >= 70) return 'warn';
-  return 'good';
-}
-
-function showTooltip(ev, html) {
-  const tip = $('#tooltip');
-  tip.innerHTML = html;
-  tip.classList.remove('hidden');
-  const x = Math.min(window.innerWidth - 290, ev.clientX + 12);
-  const y = Math.min(window.innerHeight - 100, ev.clientY + 12);
-  tip.style.left = `${Math.max(8, x)}px`;
-  tip.style.top = `${Math.max(8, y)}px`;
-}
-
-function hideTooltip() {
-  $('#tooltip').classList.add('hidden');
-}
-
-function renderDailyTrendChart(container, dailyTrend, snap) {
-  if (!dailyTrend || dailyTrend.length === 0) {
-    container.innerHTML = '<div class="empty-state">暂无每日趋势数据</div>';
-    return;
-  }
-
-  const w = 640;
-  const h = 215;
-  const padL = 46;
-  const padR = 36;
-  const padT = 18;
-  const padB = 28;
-  const plotW = w - padL - padR;
-  const plotH = h - padT - padB;
-
-  const maxTok = Math.max(1000, ...dailyTrend.map((d) => d.totalTokens));
-  const maxReq = Math.max(1, ...dailyTrend.map((d) => d.requests));
-  const slot = plotW / dailyTrend.length;
-  const barW = Math.max(4, Math.min(18, slot * 0.62));
-
-  const bars = [];
-  const linePts = [];
-
-  dailyTrend.forEach((d, idx) => {
-    const x = padL + idx * slot + (slot - barW) / 2;
-    const hIn = (d.inputTokens / maxTok) * plotH;
-    const hOut = (d.outputTokens / maxTok) * plotH;
-    const yIn = padT + plotH - hIn;
-    const yOut = yIn - hOut;
-
-    const cx = x + barW / 2;
-    const cy = padT + plotH * (1 - d.requests / maxReq);
-    linePts.push(`${cx.toFixed(1)},${cy.toFixed(1)}`);
-
-    const tip = `${d.date}<br>请求: ${fmtInt(d.requests)} 次<br>输入 Token: ${fmtInt(d.inputTokens)}<br>输出 Token: ${fmtInt(d.outputTokens)}<br>参考费用: ${fmtMoney(d.costUsd, snap)}`;
-    bars.push(
-      `<g class="chart-bar" data-tip="${esc(tip)}">` +
-      `<rect x="${x.toFixed(1)}" y="${yIn.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0, hIn).toFixed(1)}" fill="var(--tm-primary)" opacity="0.82"/>` +
-      `<rect x="${x.toFixed(1)}" y="${yOut.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0, hOut).toFixed(1)}" fill="var(--tm-accent-2)" opacity="0.88"/>` +
-      `<rect x="${x.toFixed(1)}" y="${padT}" width="${slot.toFixed(1)}" height="${plotH}" fill="transparent"/>` +
-      `</g>`
-    );
+  syncScheme();
+  new MutationObserver(() => syncScheme()).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['style'],
   });
-
-  container.innerHTML = `
-    <svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}">
-      <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="var(--tm-border)" />
-      <line x1="${padL}" y1="${padT + plotH * 0.5}" x2="${w - padR}" y2="${padT + plotH * 0.5}" stroke="var(--tm-border)" stroke-dasharray="3 3" />
-      <text x="4" y="${padT + 10}" fill="var(--tm-fg-muted)" font-size="10">${fmtCompact(maxTok)}</text>
-      <text x="4" y="${padT + plotH}" fill="var(--tm-fg-muted)" font-size="10">0</text>
-      <text x="${w - padR + 4}" y="${padT + 10}" fill="var(--tm-warn)" font-size="10">${maxReq}次</text>
-      <text x="${w - padR + 4}" y="${padT + plotH}" fill="var(--tm-warn)" font-size="10">0</text>
-      ${bars.join('')}
-      <polyline fill="none" stroke="var(--tm-warn)" stroke-width="2" points="${linePts.join(' ')}" />
-      <g transform="translate(${padL},${h - 8})" font-size="10" fill="var(--tm-fg-muted)">
-        <rect width="8" height="8" y="-8" fill="var(--tm-primary)"/><text x="12" y="0">输入 Token</text>
-        <rect width="8" height="8" x="80" y="-8" fill="var(--tm-accent-2)"/><text x="92" y="0">输出 Token</text>
-        <line x1="162" y1="-4" x2="176" y2="-4" stroke="var(--tm-warn)" stroke-width="2"/><text x="180" y="0">每日请求次数</text>
-      </g>
-    </svg>
-  `;
-
-  container.querySelectorAll('.chart-bar').forEach((el) => {
-    el.addEventListener('mousemove', (ev) => showTooltip(ev, el.getAttribute('data-tip')));
-    el.addEventListener('mouseleave', hideTooltip);
-  });
-}
-
-function renderDailyCostChart(container, dailyTrend, snap) {
-  if (!dailyTrend || dailyTrend.length === 0) {
-    container.innerHTML = '<div class="empty-state">暂无每日费用数据</div>';
-    return;
+  if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => syncScheme());
   }
-  const w = 780;
-  const h = 210;
-  const padL = 52;
-  const padR = 16;
-  const padT = 16;
-  const padB = 26;
-  const plotW = w - padL - padR;
-  const plotH = h - padT - padB;
-  const maxCost = Math.max(0.01, ...dailyTrend.map((d) => d.costUsd));
-  const slot = plotW / dailyTrend.length;
-  const barW = Math.max(5, Math.min(22, slot * 0.65));
 
-  const bars = dailyTrend.map((d, idx) => {
-    const x = padL + idx * slot + (slot - barW) / 2;
-    const bh = (d.costUsd / maxCost) * plotH;
-    const y = padT + plotH - bh;
-    const tip = `${d.date}<br>参考费用: ${fmtMoney(d.costUsd, snap)}<br>请求: ${fmtInt(d.requests)} 次<br>Token: ${fmtInt(d.totalTokens)}`;
-    return (
-      `<g class="chart-bar" data-tip="${esc(tip)}">` +
-      `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, bh).toFixed(1)}" rx="2" fill="var(--tm-primary)" opacity="0.88"/>` +
-      `<rect x="${x.toFixed(1)}" y="${padT}" width="${slot.toFixed(1)}" height="${plotH}" fill="transparent"/>` +
-      `</g>`
-    );
-  }).join('');
+  const fmtInt = (n) => Number(n || 0).toLocaleString('en-US');
+  const fmtCompact = (n) => {
+    const num = Number(n || 0);
+    if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(2)}M`;
+    if (num >= 1_000) return `${(num / 1_000).toFixed(1)}K`;
+    return String(num);
+  };
 
-  container.innerHTML = `
-    <svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}">
-      <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="var(--tm-border)" />
-      <text x="4" y="${padT + 10}" fill="var(--tm-fg-muted)" font-size="10">${fmtMoney(maxCost, snap)}</text>
-      <text x="4" y="${padT + plotH}" fill="var(--tm-fg-muted)" font-size="10">0</text>
-      ${bars}
-    </svg>
-  `;
-  container.querySelectorAll('.chart-bar').forEach((el) => {
-    el.addEventListener('mousemove', (ev) => showTooltip(ev, el.getAttribute('data-tip')));
-    el.addEventListener('mouseleave', hideTooltip);
-  });
-}
-
-function renderQuotaBars(container, quota) {
-  const pace = quota.pace || {};
-  $('#quota-pace-hint').textContent = `5小时速率 ${pace.requestsPerHour5h || 0} 次/小时 · 按当前速率预计日耗 ${pace.projectedDailyRequests || 0} 次`;
-
-  const rows = [
-    { label: '近 5 小时请求次数', value: `${fmtInt(quota.fiveHour?.used || 0)} 次` },
-    { label: '今日请求次数', value: `${fmtInt(quota.dailyRequests?.used || 0)} 次` },
-    { label: '今日 Token 总量', value: fmtCompact(quota.dailyTokens?.used || 0) },
-    { label: '本月请求次数', value: `${fmtInt(quota.monthlyRequests?.used || 0)} 次` },
-    { label: '本月官方参考费用', value: `$${Number(quota.monthlyCostUsd?.used || 0).toFixed(4)}` },
-  ];
-
-  container.innerHTML = rows.map((r) => `
-    <div class="stat-row">
-      <span>${r.label}</span>
-      <strong class="mono">${r.value}</strong>
-    </div>
-  `).join('') + (quota.rateLimitEvents.length
-    ? `<div class="pill bad">检测到 ${quota.rateLimitEvents.length} 条本地限流/配额告警记录</div>`
-    : `<div class="pill good">未检测到本地限流或超额中断事件</div>`);
-}
-
-function renderModelsTable(container, models, snap, showPricing = false) {
-  if (!models || models.length === 0) {
-    container.innerHTML = '<div class="empty-state">暂无模型消耗数据</div>';
-    return;
+  function esc(str) {
+    return String(str ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
   }
-  container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>模型</th>
-          <th>请求</th>
-          <th>总 Token</th>
-          ${showPricing ? '<th>官方 API 单价 ($/1M)</th>' : ''}
-          <th>参考费用</th>
-          ${showPricing ? '' : '<th>占比</th>'}
-        </tr>
-      </thead>
-      <tbody>
-        ${models.map((m) => `
-          <tr>
-            <td>
-              <strong>${esc(m.label)}</strong>
-              <div class="hint mono">${esc(m.model)}</div>
-              ${showPricing && m.unitPricing?.source ? `<div class="hint">${esc(m.unitPricing.source)}</div>` : ''}
-            </td>
-            <td>${fmtInt(m.requests)}</td>
-            <td>${fmtCompact(m.totalTokens)}</td>
-            ${showPricing ? `
-              <td class="mono hint">入 $${Number(m.unitPricing?.inputPer1M ?? 0)} · 缓 $${Number(m.unitPricing?.cacheReadPer1M ?? 0)} · 出 $${Number(m.unitPricing?.outputPer1M ?? 0)}</td>
-            ` : ''}
-            <td>${fmtMoney(m.costUsd, snap)}</td>
-            ${showPricing ? '' : `<td>${m.sharePct.toFixed(1)}%</td>`}
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-  `;
-}
 
-function renderMonitorTab(snap) {
-  const calls = snap.callStream || [];
-  const inFlight = snap.inFlight || [];
+  function fmtMoney(usd, snap) {
+    const cur = state.currency || snap?.config?.currency || 'USD';
+    const rate = snap?.config?.usdToCnyRate || 7.25;
+    const val = cur === 'CNY' ? Number(usd || 0) * rate : Number(usd || 0);
+    const symbol = cur === 'CNY' ? '¥' : '$';
+    return `${symbol}${val.toFixed(val >= 1 ? 3 : 4)}`;
+  }
 
-  // Populate model filter options
-  const modelSel = $('#call-model-filter');
-  const prevModel = state.callModel;
-  const distinctModels = [...new Set(calls.map((c) => c.model))].filter(Boolean);
-  modelSel.innerHTML = '<option value="">全部模型</option>' +
-    distinctModels.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
-  if (prevModel && distinctModels.includes(prevModel)) modelSel.value = prevModel;
+  function fmtTime(iso) {
+    if (!iso) return '-';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '-';
+    return d.toLocaleTimeString('zh-CN', { hour12: false });
+  }
 
-  $('#inflight-banner').innerHTML = inFlight.map((f) => `
-    <div class="inflight-item">
-      <span><strong>进行中调用</strong> · ${esc(f.conversationTitle)}（${esc(HOOK_EVENT_LABELS[f.hookEventName] || f.hookEventName || '模型调用中')}）</span>
-      <span class="pill info">${esc(f.lastTool || '等待模型响应')} · ${fmtTime(f.ts)}</span>
-    </div>
-  `).join('');
+  // ---------- Compositor-Driven Tooltip ----------
+  function showTooltip(ev, html) {
+    const tip = $('#tooltip');
+    if (!tip) return;
+    tip.innerHTML = html;
+    tip.hidden = false;
+    const x = Math.max(8, Math.min(window.innerWidth - 290, ev.clientX + 12));
+    const y = Math.max(8, Math.min(window.innerHeight - 104, ev.clientY + 12));
+    tip.style.setProperty('--tip-x', `${x}px`);
+    tip.style.setProperty('--tip-y', `${y}px`);
+  }
 
-  const q = state.callSearch.trim().toLowerCase();
-  const filtered = calls.filter((c) => {
-    if (state.callModel && c.model !== state.callModel) return false;
-    if (!q) return true;
-    const toolText = (c.tools || []).map((t) => t.name).join(' ').toLowerCase();
-    return (
-      c.model.toLowerCase().includes(q) ||
-      c.modelLabel.toLowerCase().includes(q) ||
-      c.conversationTitle.toLowerCase().includes(q) ||
-      toolText.includes(q)
-    );
-  });
+  function hideTooltip() {
+    const tip = $('#tooltip');
+    if (tip) tip.hidden = true;
+  }
 
-  $('#call-stream-table').innerHTML = filtered.length
-    ? `<table>
-        <thead><tr><th>时间</th><th>会话 / 步骤</th><th>模型</th><th>输入</th><th>输出</th><th>参考费用</th><th>工具调用</th></tr></thead>
-        <tbody>
-          ${filtered.slice(0, 60).map((c) => `
-            <tr>
-              <td class="mono">${fmtTime(c.createdAt)}</td>
-              <td>${esc(c.conversationTitle)} <span class="hint mono">#${c.stepIndex}</span></td>
-              <td class="mono">${esc(c.model)}</td>
-              <td>${fmtCompact(c.inputTokens)}</td>
-              <td>${fmtCompact(c.outputTokens)}</td>
-              <td>${fmtMoney(c.costUsd, snap)}</td>
-              <td class="mono">${esc((c.tools || []).map((t) => t.name).join(', ') || '-')}</td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>`
-    : '<div class="empty-state">当前筛选条件下暂无 AI 调用记录</div>';
+  // ---------- Segmented Micro-Block Meter (Bento Funnel / Share Style) ----------
+  function renderBlockMeter(ratio, tone = 'good', segments = 16) {
+    const clamped = Math.max(0, Math.min(1, Number(ratio) || 0));
+    const filled = clamped <= 0 ? 0 : Math.max(1, Math.round(clamped * segments));
+    let html = '<div class="block-meter" aria-hidden="true">';
+    for (let i = 0; i < segments; i += 1) {
+      const cls = i < filled ? `block-pip filled ${tone}` : 'block-pip';
+      html += `<span class="${cls}" style="--pip-i:${i}"></span>`;
+    }
+    html += '</div>';
+    return html;
+  }
 
-  // Overview recent calls preview
-  $('#overview-calls-preview').innerHTML = calls.length
-    ? `<table>
-        <thead><tr><th>时间</th><th>模型</th><th>总 Token</th><th>参考费用</th></tr></thead>
-        <tbody>
-          ${calls.slice(0, 8).map((c) => `
-            <tr>
-              <td class="mono">${fmtTime(c.createdAt)}</td>
-              <td class="mono">${esc(c.model)}</td>
-              <td>${fmtCompact(c.totalTokens)}</td>
-              <td>${fmtMoney(c.costUsd, snap)}</td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>`
-    : '<div class="empty-state">暂无近期调用</div>';
+  // ---------- View Transitions Tab Switch ----------
+  function switchTab(nextTab, routeFocus = true) {
+    if (!TAB_META[nextTab]) return;
 
-  // Process monitor
-  const proc = snap.processes;
-  if (proc) {
-    $('#proc-summary-hint').textContent = `匹配 ${proc.processCount} 个进程 · 合计 ${proc.totalMemoryMB} MB · ${fmtTime(proc.sampledAt)}`;
-    $('#self-health-pills').innerHTML = `
-      <span class="pill info">插件 PID ${proc.self.pid}</span>
-      <span class="pill">常驻内存 ${proc.self.rssMB} MB</span>
-      <span class="pill">堆内存 ${proc.self.heapUsedMB} MB</span>
-      <span class="pill">已运行 ${proc.self.uptimeSec} 秒</span>
-      <span class="pill">${esc(proc.self.nodeVersion)}</span>
+    const applyDom = () => {
+      state.activeTab = nextTab;
+      $$('#tab-nav button').forEach((b) => {
+        const active = b.dataset.tab === nextTab;
+        b.classList.toggle('active', active);
+        if (active) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+      });
+      $$('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `panel-${nextTab}`));
+
+      const meta = TAB_META[nextTab];
+      const crumb = $('#breadcrumb-current');
+      const heading = $('#page-heading');
+      const sub = $('#page-subtitle');
+      if (crumb) crumb.textContent = meta.title;
+      if (heading) heading.textContent = meta.title;
+      if (sub) sub.textContent = meta.sub;
+    };
+
+    const focusHeading = () => {
+      if (routeFocus) {
+        $('#page-heading')?.focus({ preventScroll: true });
+      }
+    };
+
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (typeof document.startViewTransition === 'function' && !reducedMotion && state.activeTab !== nextTab) {
+      const vt = document.startViewTransition(() => applyDom());
+      vt.finished.finally(focusHeading);
+    } else {
+      applyDom();
+      focusHeading();
+    }
+
+    if (nextTab === 'proxy' && !state.proxyStatus) {
+      fetchProxyStatus(true);
+    }
+  }
+
+  // ---------- Charts & Bento Renderers ----------
+  function renderDailyTrendChart(container, dailyTrend, snap) {
+    if (!dailyTrend || dailyTrend.length === 0) {
+      container.innerHTML = '<div class="empty-state">暂无每日趋势数据</div>';
+      return;
+    }
+
+    const w = 640;
+    const h = 218;
+    const padL = 46;
+    const padR = 38;
+    const padT = 18;
+    const padB = 30;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    const maxTok = Math.max(1000, ...dailyTrend.map((d) => d.totalTokens));
+    const maxReq = Math.max(1, ...dailyTrend.map((d) => d.requests));
+    const slot = plotW / dailyTrend.length;
+    const barW = Math.max(5, Math.min(18, slot * 0.6));
+
+    const bars = [];
+    const linePts = [];
+
+    dailyTrend.forEach((d, idx) => {
+      const x = padL + idx * slot + (slot - barW) / 2;
+      const hIn = (d.inputTokens / maxTok) * plotH;
+      const hOut = (d.outputTokens / maxTok) * plotH;
+      const yIn = padT + plotH - hIn;
+      const yOut = yIn - hOut;
+
+      const cx = x + barW / 2;
+      const cy = padT + plotH * (1 - d.requests / maxReq);
+      linePts.push({ cx, cy, req: d.requests });
+
+      const tip = `${d.date}<br>请求: ${fmtInt(d.requests)} 次<br>输入 Token: ${fmtInt(d.inputTokens)}<br>输出 Token: ${fmtInt(d.outputTokens)}<br>参考费用: ${fmtMoney(d.costUsd, snap)}`;
+      bars.push(
+        `<g class="chart-bar" data-tip="${esc(tip)}">` +
+        `<g class="chart-bar-anim" style="--bar-i:${idx}">` +
+        `<rect x="${x.toFixed(1)}" y="${yIn.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0, hIn).toFixed(1)}" rx="2.5" fill="var(--tm-primary)" opacity="0.82"/>` +
+        `<rect x="${x.toFixed(1)}" y="${yOut.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0, hOut).toFixed(1)}" rx="2.5" fill="var(--tm-accent-2)" opacity="0.88"/>` +
+        `</g>` +
+        `<rect x="${x.toFixed(1)}" y="${padT}" width="${slot.toFixed(1)}" height="${plotH}" fill="transparent"/>` +
+        `</g>`
+      );
+    });
+
+    const polyPoints = linePts.map((p) => `${p.cx.toFixed(1)},${p.cy.toFixed(1)}`).join(' ');
+    const dots = linePts
+      .filter((p) => p.req > 0)
+      .map((p) => `<circle cx="${p.cx.toFixed(1)}" cy="${p.cy.toFixed(1)}" r="2.6" fill="var(--tm-card-solid)" stroke="var(--tm-warn)" stroke-width="1.8"/>`)
+      .join('');
+
+    container.innerHTML = `
+      <svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}">
+        <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="var(--tm-border)" />
+        <line x1="${padL}" y1="${padT + plotH * 0.5}" x2="${w - padR}" y2="${padT + plotH * 0.5}" stroke="var(--tm-border)" stroke-dasharray="3 3" />
+        <text x="4" y="${padT + 10}" fill="var(--tm-fg-muted)" font-size="10">${fmtCompact(maxTok)}</text>
+        <text x="4" y="${padT + plotH}" fill="var(--tm-fg-muted)" font-size="10">0</text>
+        <text x="${w - padR + 5}" y="${padT + 10}" fill="var(--tm-warn)" font-size="10">${maxReq}次</text>
+        <text x="${w - padR + 5}" y="${padT + plotH}" fill="var(--tm-warn)" font-size="10">0</text>
+        ${bars.join('')}
+        <polyline fill="none" stroke="var(--tm-warn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${polyPoints}" />
+        ${dots}
+        <g transform="translate(${padL},${h - 8})" font-size="10" fill="var(--tm-fg-muted)">
+          <rect width="8" height="8" rx="2" y="-8" fill="var(--tm-primary)"/><text x="12" y="0">输入 Token</text>
+          <rect width="8" height="8" rx="2" x="82" y="-8" fill="var(--tm-accent-2)"/><text x="94" y="0">输出 Token</text>
+          <line x1="164" y1="-4" x2="178" y2="-4" stroke="var(--tm-warn)" stroke-width="2"/><text x="182" y="0">每日请求次数</text>
+        </g>
+      </svg>
     `;
-    $('#process-list-table').innerHTML = proc.processes.length
+
+    container.querySelectorAll('.chart-bar').forEach((el) => {
+      el.addEventListener('mousemove', (ev) => showTooltip(ev, el.getAttribute('data-tip')));
+      el.addEventListener('mouseleave', hideTooltip);
+    });
+  }
+
+  function renderDailyCostChart(container, dailyTrend, snap) {
+    if (!dailyTrend || dailyTrend.length === 0) {
+      container.innerHTML = '<div class="empty-state">暂无每日费用数据</div>';
+      return;
+    }
+    const w = 780;
+    const h = 212;
+    const padL = 56;
+    const padR = 16;
+    const padT = 16;
+    const padB = 26;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const maxCost = Math.max(0.01, ...dailyTrend.map((d) => d.costUsd));
+    const slot = plotW / dailyTrend.length;
+    const barW = Math.max(5, Math.min(22, slot * 0.64));
+
+    const bars = dailyTrend.map((d, idx) => {
+      const x = padL + idx * slot + (slot - barW) / 2;
+      const bh = (d.costUsd / maxCost) * plotH;
+      const y = padT + plotH - bh;
+      const tip = `${d.date}<br>参考费用: ${fmtMoney(d.costUsd, snap)}<br>请求: ${fmtInt(d.requests)} 次<br>Token: ${fmtInt(d.totalTokens)}`;
+      return (
+        `<g class="chart-bar" data-tip="${esc(tip)}">` +
+        `<rect class="chart-bar-anim" style="--bar-i:${idx}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1.5, bh).toFixed(1)}" rx="3" fill="var(--tm-primary)" opacity="0.88"/>` +
+        `<rect x="${x.toFixed(1)}" y="${padT}" width="${slot.toFixed(1)}" height="${plotH}" fill="transparent"/>` +
+        `</g>`
+      );
+    }).join('');
+
+    container.innerHTML = `
+      <svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}">
+        <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="var(--tm-border)" />
+        <line x1="${padL}" y1="${padT + plotH * 0.5}" x2="${w - padR}" y2="${padT + plotH * 0.5}" stroke="var(--tm-border)" stroke-dasharray="3 3" />
+        <text x="4" y="${padT + 10}" fill="var(--tm-fg-muted)" font-size="10">${fmtMoney(maxCost, snap)}</text>
+        <text x="4" y="${padT + plotH}" fill="var(--tm-fg-muted)" font-size="10">0</text>
+        ${bars}
+      </svg>
+    `;
+    container.querySelectorAll('.chart-bar').forEach((el) => {
+      el.addEventListener('mousemove', (ev) => showTooltip(ev, el.getAttribute('data-tip')));
+      el.addEventListener('mouseleave', hideTooltip);
+    });
+  }
+
+  function renderQuotaBars(container, quota, snap) {
+    const pace = quota.pace || {};
+    $('#quota-pace-hint').textContent = `5小时速率 ${pace.requestsPerHour5h || 0} 次/小时 · 按当前速率预计日耗 ${pace.projectedDailyRequests || 0} 次`;
+
+    const r5h = quota.fiveHour?.used || 0;
+    const rDay = quota.dailyRequests?.used || 0;
+    const rMonth = quota.monthlyRequests?.used || 0;
+    const reqBase = Math.max(1, rMonth, rDay, r5h);
+    const dayTok = quota.dailyTokens?.used || 0;
+    const monCost = Number(quota.monthlyCostUsd?.used || 0);
+
+    const rows = [
+      { label: '近 5 小时请求次数', value: `${fmtInt(r5h)} 次`, ratio: r5h / reqBase, tone: 'good' },
+      { label: '今日请求次数', value: `${fmtInt(rDay)} 次`, ratio: rDay / reqBase, tone: 'good' },
+      { label: '本月请求次数', value: `${fmtInt(rMonth)} 次`, ratio: rMonth > 0 ? 1 : 0, tone: 'primary' },
+      { label: '今日 Token 总量', value: fmtCompact(dayTok), ratio: dayTok > 0 ? 0.72 : 0, tone: 'purple' },
+      { label: '本月官方参考费用', value: fmtMoney(monCost, snap), ratio: monCost > 0 ? 0.56 : 0, tone: 'warn' },
+    ];
+
+    const footerBanner = quota.rateLimitEvents.length
+      ? `<div class="insight-banner warn"><span>⚠</span><span>检测到 ${quota.rateLimitEvents.length} 条本地限流或配额告警记录</span></div>`
+      : `<div class="insight-banner"><span>✦</span><span>近 5 小时调用速率 ${pace.requestsPerHour5h || 0} 次/小时 · 未检测到本地限流中断</span></div>`;
+
+    container.innerHTML = rows.map((r) => `
+      <div class="meter-row">
+        <div class="meter-top">
+          <span class="meter-name">${r.label}</span>
+          <span class="meter-val mono"><strong>${r.value}</strong></span>
+        </div>
+        ${renderBlockMeter(r.ratio, r.tone, 16)}
+      </div>
+    `).join('') + footerBanner;
+  }
+
+  function renderOverviewModels(container, models, snap) {
+    if (!models || models.length === 0) {
+      container.innerHTML = '<div class="empty-state">暂无模型消耗数据</div>';
+      return;
+    }
+    const tones = ['good', 'primary', 'purple', 'warn'];
+    container.innerHTML = models.slice(0, 6).map((m, idx) => `
+      <div class="meter-row">
+        <div class="meter-top">
+          <span class="meter-name" title="${esc(m.model)}"><strong>${esc(m.label)}</strong> <span class="hint mono">(${fmtInt(m.requests)}次)</span></span>
+          <span class="meter-val mono"><strong>${fmtCompact(m.totalTokens)}</strong> · ${fmtMoney(m.costUsd, snap)} <span class="hint">(${m.sharePct.toFixed(1)}%)</span></span>
+        </div>
+        ${renderBlockMeter(m.sharePct / 100, tones[idx % tones.length], 16)}
+      </div>
+    `).join('');
+  }
+
+  function renderOverviewCalls(container, calls, snap) {
+    if (!calls || calls.length === 0) {
+      container.innerHTML = '<div class="empty-state">暂无近期调用</div>';
+      return;
+    }
+    container.innerHTML = calls.slice(0, 6).map((c) => {
+      const toolsStr = (c.tools || []).map((t) => t.name).join(', ');
+      const subText = toolsStr
+        ? `${fmtTime(c.createdAt)} · ${toolsStr}`
+        : `${fmtTime(c.createdAt)} · ${c.conversationTitle}`;
+      return `
+        <div class="compact-row">
+          <div class="compact-left">
+            <span class="compact-badge mono">#${c.stepIndex}</span>
+            <div class="compact-text">
+              <div class="compact-title">${esc(c.modelLabel)}</div>
+              <div class="compact-sub mono">${esc(subText)}</div>
+            </div>
+          </div>
+          <div class="compact-right mono">
+            <strong>${fmtCompact(c.totalTokens)}</strong>
+            <span>${fmtMoney(c.costUsd, snap)}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderModelsTable(container, models, snap) {
+    if (!models || models.length === 0) {
+      container.innerHTML = '<div class="empty-state">暂无模型消耗数据</div>';
+      return;
+    }
+    container.innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>模型</th>
+            <th>请求</th>
+            <th>总 Token</th>
+            <th>官方 API 单价 ($/1M)</th>
+            <th>参考费用</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${models.map((m) => `
+            <tr>
+              <td>
+                <strong>${esc(m.label)}</strong>
+                <div class="hint mono">${esc(m.model)}</div>
+                ${m.unitPricing?.source ? `<div class="hint">${esc(m.unitPricing.source)}</div>` : ''}
+              </td>
+              <td>${fmtInt(m.requests)}</td>
+              <td>${fmtCompact(m.totalTokens)}</td>
+              <td class="mono hint">入 $${Number(m.unitPricing?.inputPer1M ?? 0)} · 缓 $${Number(m.unitPricing?.cacheReadPer1M ?? 0)} · 出 $${Number(m.unitPricing?.outputPer1M ?? 0)}</td>
+              <td>${fmtMoney(m.costUsd, snap)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function renderMonitorTab(snap) {
+    const calls = snap.callStream || [];
+    const inFlight = snap.inFlight || [];
+
+    const modelSel = $('#call-model-filter');
+    const prevModel = state.callModel;
+    const distinctModels = [...new Set(calls.map((c) => c.model))].filter(Boolean);
+    modelSel.innerHTML = '<option value="">全部模型</option>' +
+      distinctModels.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+    if (prevModel && distinctModels.includes(prevModel)) modelSel.value = prevModel;
+
+    $('#inflight-banner').innerHTML = inFlight.map((f) => `
+      <div class="inflight-item">
+        <span><strong>进行中调用</strong> · ${esc(f.conversationTitle)}（${esc(HOOK_EVENT_LABELS[f.hookEventName] || f.hookEventName || '模型调用中')}）</span>
+        <span class="pill info">${esc(f.lastTool || '等待模型响应')} · ${fmtTime(f.ts)}</span>
+      </div>
+    `).join('');
+
+    const q = state.callSearch.trim().toLowerCase();
+    const filtered = calls.filter((c) => {
+      if (state.callModel && c.model !== state.callModel) return false;
+      if (!q) return true;
+      const toolText = (c.tools || []).map((t) => t.name).join(' ').toLowerCase();
+      return (
+        c.model.toLowerCase().includes(q) ||
+        c.modelLabel.toLowerCase().includes(q) ||
+        c.conversationTitle.toLowerCase().includes(q) ||
+        toolText.includes(q)
+      );
+    });
+
+    $('#call-stream-table').innerHTML = filtered.length
       ? `<table>
-          <thead><tr><th>进程名</th><th>PID</th><th>工作集内存</th><th>CPU 时间</th></tr></thead>
+          <thead><tr><th>时间</th><th>会话 / 步骤</th><th>模型</th><th>输入</th><th>输出</th><th>参考费用</th><th>工具调用</th></tr></thead>
           <tbody>
-            ${proc.processes.map((p) => `
+            ${filtered.slice(0, 60).map((c) => `
               <tr>
-                <td class="mono"><strong>${esc(p.name)}</strong></td>
-                <td class="mono">${p.pid}</td>
-                <td class="mono">${p.memoryMB} MB</td>
-                <td class="mono">${p.cpuSec !== null ? `${p.cpuSec} 秒` : '-'}</td>
+                <td class="mono">${fmtTime(c.createdAt)}</td>
+                <td>${esc(c.conversationTitle)} <span class="hint mono">#${c.stepIndex}</span></td>
+                <td class="mono">${esc(c.model)}</td>
+                <td>${fmtCompact(c.inputTokens)}</td>
+                <td>${fmtCompact(c.outputTokens)}</td>
+                <td>${fmtMoney(c.costUsd, snap)}</td>
+                <td class="mono">${esc((c.tools || []).map((t) => t.name).join(', ') || '-')}</td>
               </tr>
             `).join('')}
           </tbody>
         </table>`
-      : '<div class="empty-state">当前未检测到匹配允许列表的活跃进程</div>';
+      : '<div class="empty-state">当前筛选条件下暂无 AI 调用记录</div>';
 
-    const pe = proc.proxyEnv;
-    $('#proxy-env-box').innerHTML = `
-      <div class="hint">${esc(pe.complianceNote)}</div>
-      ${pe.entries.length
-        ? pe.entries.map((e) => `<div class="proxy-row"><span class="mono"><strong>${esc(e.name)}</strong></span><span class="mono">${esc(e.value)}</span></div>`).join('')
-        : '<div class="hint">当前进程未配置 HTTP_PROXY / HTTPS_PROXY / ALL_PROXY 环境变量</div>'}
-    `;
-  }
+    renderOverviewCalls($('#overview-calls-preview'), calls, snap);
 
-  // Passive hooks summary
-  const hs = snap.hooksSummary || { totalEvents: 0, recentEvents: [] };
-  $('#hook-events-hint').textContent = `累计 ${hs.totalEvents} 条事件`;
-  $('#hooks-recent-list').innerHTML = hs.recentEvents.length
-    ? hs.recentEvents.slice(0, 8).map((ev) => `
-        <div class="hook-row">
-          <span class="mono"><strong>${esc(HOOK_EVENT_LABELS[ev.hookEventName] || ev.hookEventName)}</strong> ${ev.toolName ? `(${esc(ev.toolName)})` : ''}</span>
-          <span class="mono hint">${fmtTime(ev.ts)}</span>
-        </div>
-      `).join('')
-    : '<div class="empty-state">暂无被动生命周期事件记录</div>';
-}
+    const proc = snap.processes;
+    if (proc) {
+      $('#proc-summary-hint').textContent = `匹配 ${proc.processCount} 个进程 · 合计 ${proc.totalMemoryMB} MB · ${fmtTime(proc.sampledAt)}`;
+      $('#self-health-pills').innerHTML = `
+        <span class="pill info">插件 PID ${proc.self.pid}</span>
+        <span class="pill">常驻内存 ${proc.self.rssMB} MB</span>
+        <span class="pill">堆内存 ${proc.self.heapUsedMB} MB</span>
+        <span class="pill">已运行 ${proc.self.uptimeSec} 秒</span>
+        <span class="pill">${esc(proc.self.nodeVersion)}</span>
+      `;
+      $('#process-list-table').innerHTML = proc.processes.length
+        ? `<table>
+            <thead><tr><th>进程名</th><th>PID</th><th>工作集内存</th><th>CPU 时间</th></tr></thead>
+            <tbody>
+              ${proc.processes.map((p) => `
+                <tr>
+                  <td class="mono"><strong>${esc(p.name)}</strong></td>
+                  <td class="mono">${p.pid}</td>
+                  <td class="mono">${p.memoryMB} MB</td>
+                  <td class="mono">${p.cpuSec !== null ? `${p.cpuSec} 秒` : '-'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>`
+        : '<div class="empty-state">当前未检测到匹配允许列表的活跃进程</div>';
 
-function renderHeatmaps(snap) {
-  const ins = snap.heatmaps.insights || {};
-  $('#heatmap-insights').innerHTML = `
-    <div class="insight-box"><div class="lbl">84 天活跃天数</div><div class="val">${ins.activeDays || 0} / ${ins.totalDays || 84}</div></div>
-    <div class="insight-box"><div class="lbl">当前连续活跃</div><div class="val">${ins.currentStreakDays || 0} 天</div></div>
-    <div class="insight-box"><div class="lbl">活跃日均请求</div><div class="val">${ins.avgDailyRequests || 0} 次</div></div>
-    <div class="insight-box"><div class="lbl">高峰时段</div><div class="val">${esc(ins.peakHourLabel || '暂无')}</div></div>
-  `;
-
-  const metric = state.heatmapMetric;
-  const daily = snap.heatmaps.daily || [];
-  const maxDaily = Math.max(0.00001, ...daily.map((d) => Number(d[metric] || 0)));
-
-  const firstWeekday = daily[0]?.weekday ?? 0;
-  const cells = [];
-  for (let i = 0; i < firstWeekday; i += 1) cells.push(null);
-  for (const d of daily) cells.push(d);
-
-  const weeks = [];
-  for (let i = 0; i < cells.length; i += 7) {
-    weeks.push(cells.slice(i, i + 7));
-  }
-
-  const dayNames = ['日', '一', '二', '三', '四', '五', '六'];
-  let dailyHtml = `<div class="heatmap-grid" style="grid-template-columns: 28px repeat(${weeks.length}, 1fr);">`;
-  for (let row = 0; row < 7; row += 1) {
-    dailyHtml += `<div class="matrix-label">${dayNames[row]}</div>`;
-    for (let col = 0; col < weeks.length; col += 1) {
-      const cell = weeks[col][row];
-      if (!cell) {
-        dailyHtml += '<div></div>';
-      } else {
-        const val = Number(cell[metric] || 0);
-        const lvl = val <= 0 ? 0 : Math.min(4, Math.ceil((val / maxDaily) * 4));
-        const tip = `${cell.date} (周${dayNames[cell.weekday]})<br>请求: ${fmtInt(cell.requests)} 次<br>Token: ${fmtInt(cell.tokens)}<br>参考费用: ${fmtMoney(cell.costUsd, snap)}`;
-        dailyHtml += `<div class="heat-cell" data-level="${lvl}" data-tip="${esc(tip)}"></div>`;
-      }
+      const pe = proc.proxyEnv;
+      $('#proxy-env-box').innerHTML = `
+        <div class="hint">${esc(pe.complianceNote)}</div>
+        ${pe.entries.length
+          ? pe.entries.map((e) => `<div class="proxy-row"><span class="mono"><strong>${esc(e.name)}</strong></span><span class="mono">${esc(e.value)}</span></div>`).join('')
+          : '<div class="hint">当前进程未配置 HTTP_PROXY / HTTPS_PROXY / ALL_PROXY 环境变量</div>'}
+      `;
     }
-  }
-  dailyHtml += '</div>';
-  dailyHtml += `
-    <div class="heat-legend">
-      <span>少</span>
-      <div class="heat-cell" data-level="0"></div>
-      <div class="heat-cell" data-level="1"></div>
-      <div class="heat-cell" data-level="2"></div>
-      <div class="heat-cell" data-level="3"></div>
-      <div class="heat-cell" data-level="4"></div>
-      <span>多 (最近 84 天，全部本地会话)</span>
-    </div>
-  `;
-  $('#daily-heatmap-wrap').innerHTML = dailyHtml;
 
-  const matrix = snap.heatmaps.hourlyMatrix || [];
-  let maxCell = 0.00001;
-  for (const r of matrix) {
-    for (const c of r) maxCell = Math.max(maxCell, Number(c[metric] || 0));
-  }
-
-  let mHtml = '<div class="matrix-grid"><div></div>';
-  for (let h = 0; h < 24; h += 1) {
-    mHtml += `<div class="matrix-label">${String(h).padStart(2, '0')}</div>`;
-  }
-  for (let w = 0; w < 7; w += 1) {
-    mHtml += `<div class="matrix-label">周${dayNames[w]}</div>`;
-    for (let h = 0; h < 24; h += 1) {
-      const cell = matrix[w]?.[h] || { requests: 0, tokens: 0, costUsd: 0 };
-      const val = Number(cell[metric] || 0);
-      const lvl = val <= 0 ? 0 : Math.min(4, Math.ceil((val / maxCell) * 4));
-      const tip = `周${dayNames[w]} ${String(h).padStart(2, '0')}:00-${String(h).padStart(2, '0')}:59<br>请求: ${fmtInt(cell.requests)} 次<br>Token: ${fmtInt(cell.tokens)}<br>参考费用: ${fmtMoney(cell.costUsd, snap)}`;
-      mHtml += `<div class="heat-cell" data-level="${lvl}" data-tip="${esc(tip)}"></div>`;
-    }
-  }
-  mHtml += '</div>';
-  $('#hourly-matrix-wrap').innerHTML = mHtml;
-
-  $$('#panel-heatmap .heat-cell[data-tip]').forEach((el) => {
-    el.addEventListener('mousemove', (ev) => showTooltip(ev, el.getAttribute('data-tip')));
-    el.addEventListener('mouseleave', hideTooltip);
-  });
-}
-
-function renderCostTab(snap) {
-  renderDailyCostChart($('#cost-daily-chart'), snap.dailyTrend, snap);
-  renderModelsTable($('#cost-models-table'), snap.models, snap, true);
-
-  const convs = [...(snap.conversations || [])].sort((a, b) => b.totalCostUsd - a.totalCostUsd).slice(0, 20);
-  $('#cost-convs-table').innerHTML = convs.length
-    ? `<table>
-        <thead><tr><th>会话</th><th>请求</th><th>Token</th><th>参考费用</th></tr></thead>
-        <tbody>
-          ${convs.map((c) => `
-            <tr class="clickable conv-row" data-conv="${esc(c.id)}">
-              <td>${esc(c.title)}</td>
-              <td>${fmtInt(c.requestCount)}</td>
-              <td>${fmtCompact(c.totalTokens)}</td>
-              <td>${fmtMoney(c.totalCostUsd, snap)}</td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>`
-    : '<div class="empty-state">暂无会话数据</div>';
-
-  $$('.conv-row').forEach((row) => {
-    row.addEventListener('click', () => {
-      state.conversationId = row.getAttribute('data-conv') || '';
-      state.scope = 'current';
-      state.etag = '';
-      syncControls();
-      fetchTelemetry(true);
-    });
-  });
-
-  const alerts = snap.quota?.rateLimitEvents || [];
-  $('#rate-limit-list').innerHTML = alerts.length
-    ? alerts.map((a) => `
-        <div class="step-item">
-          <div>
-            <strong>${esc(ALERT_SOURCE_LABELS[a.source] || a.source)}</strong> <span class="hint mono">${fmtTime(a.createdAt)}</span>
-            <div class="hint">${esc(a.excerpt)}</div>
+    const hs = snap.hooksSummary || { totalEvents: 0, recentEvents: [] };
+    $('#hook-events-hint').textContent = `累计 ${hs.totalEvents} 条事件`;
+    $('#hooks-recent-list').innerHTML = hs.recentEvents.length
+      ? hs.recentEvents.slice(0, 8).map((ev) => `
+          <div class="hook-row">
+            <span class="mono"><strong>${esc(HOOK_EVENT_LABELS[ev.hookEventName] || ev.hookEventName)}</strong> ${ev.toolName ? `(${esc(ev.toolName)})` : ''}</span>
+            <span class="mono hint">${fmtTime(ev.ts)}</span>
           </div>
-          <span class="pill bad">告警</span>
-        </div>
-      `).join('')
-    : '<div class="empty-state">未发现 429 / 配额 / 预算超限告警</div>';
-}
-
-function renderSnapshot(snap) {
-  state.snapshot = snap;
-  if (!state.currency) state.currency = snap.config.currency;
-  if (!state.conversationId && snap.meta.activeConversationId) {
-    state.conversationId = snap.meta.activeConversationId;
+        `).join('')
+      : '<div class="empty-state">暂无被动生命周期事件记录</div>';
   }
 
-  const select = $('#conv-select');
-  const currentVal = state.conversationId || snap.meta.activeConversationId;
-  select.innerHTML = (snap.conversations || []).map((c) => {
-    return `<option value="${esc(c.id)}">${esc(c.title)} (${c.requestCount}轮)</option>`;
-  }).join('') || '<option value="">未发现本地会话</option>';
-  if (currentVal) select.value = currentVal;
-
-  $('#meta-summary').textContent = `会话: ${snap.meta.conversationCount} · 更新: ${fmtTime(snap.meta.generatedAt)}`;
-
-  const k = snap.kpis;
-  $('#kpi-tokens').textContent = fmtCompact(k.totalTokens);
-  $('#kpi-tokens-sub').textContent = `共 ${fmtInt(k.requests)} 次请求 · 均次 ${fmtCompact(k.avgTokensPerCall)}`;
-  $('#kpi-token-pills').innerHTML = `
-    <span class="pill info">入 ${fmtCompact(k.inputTokens)}</span>
-    <span class="pill good">出 ${fmtCompact(k.outputTokens)}</span>
-  `;
-
-  const dq = snap.quota.dailyRequests;
-  $('#kpi-quota').textContent = `今日 ${fmtInt(dq.used)} 次`;
-  $('#kpi-quota-sub').textContent = `近 5 小时 ${fmtInt(snap.quota.fiveHour.used)} 次 · 本月 ${fmtInt(snap.quota.monthlyRequests.used)} 次`;
-  $('#kpi-quota-foot').textContent = `5小时速率 ${snap.quota.pace?.requestsPerHour5h || 0} 次/小时 · 限流 ${snap.quota.rateLimitEvents.length} 次`;
-
-  $('#kpi-cost').textContent = fmtMoney(k.totalCostUsd, snap);
-  $('#kpi-cost-sub').textContent = `均次调用约 ${fmtMoney(k.avgCostPerCallUsd, snap)}`;
-  $('#kpi-cost-badge').innerHTML = `<span class="pill">本地参考估算 · 非官方账单</span>`;
-
-  const procCount = snap.processes?.processCount ?? 0;
-  $('#kpi-monitor').textContent = `${k.activeCallCount} 活跃 / ${procCount} 进程`;
-  $('#kpi-monitor-sub').textContent = `近 5 分钟 ${k.recentCallCount} 次调用 · 进程内存 ${snap.processes?.totalMemoryMB ?? 0} MB`;
-
-  renderDailyTrendChart($('#overview-trend-chart'), snap.dailyTrend, snap);
-  renderQuotaBars($('#overview-quota-bars'), snap.quota);
-  renderModelsTable($('#overview-models-table'), snap.models, snap, false);
-  renderMonitorTab(snap);
-  renderHeatmaps(snap);
-  renderCostTab(snap);
-  syncControls();
-}
-
-function syncControls() {
-  $$('#scope-group button').forEach((b) => b.classList.toggle('active', b.dataset.scope === state.scope));
-  $$('#range-group button').forEach((b) => b.classList.toggle('active', b.dataset.range === state.range));
-  $$('#heatmap-metric-group button').forEach((b) => b.classList.toggle('active', b.dataset.metric === state.heatmapMetric));
-  const curCode = state.currency || state.snapshot?.config?.currency || 'USD';
-  $('#currency-btn').textContent = curCode === 'CNY' ? '人民币 (¥)' : '美元 ($)';
-  $('#poll-btn').textContent = state.polling ? '暂停' : '恢复';
-  $('#live-dot').classList.toggle('active', state.polling);
-  $('#live-label').textContent = state.polling ? '实时监测 · 2秒' : '已暂停刷新';
-}
-
-async function fetchTelemetry(force = false) {
-  const qs = new URLSearchParams({
-    scope: state.scope,
-    range: state.range,
-  });
-  if (state.conversationId) qs.set('conversationId', state.conversationId);
-  if (!force && state.etag) qs.set('etag', state.etag);
-
-  try {
-    const init = force ? { method: 'GET' } : { method: 'GET', headers: { 'X-Sidecar-Background-Poll': '1' } };
-    const resp = await sidecarFetch(`/api/telemetry?${qs.toString()}`, init);
-    if (!resp.ok) {
-      $('#meta-summary').textContent = `接口响应异常 (${resp.status})`;
-      return;
+  function renderHeatmaps(snap) {
+    const ins = snap.heatmaps.insights || {};
+    $('#heatmap-insights').innerHTML = `
+      <div class="insight-box"><div class="lbl">84 天活跃天数</div><div class="val">${ins.activeDays || 0} / ${ins.totalDays || 84}</div></div>
+      <div class="insight-box"><div class="lbl">当前连续活跃</div><div class="val">${ins.currentStreakDays || 0} 天</div></div>
+      <div class="insight-box"><div class="lbl">活跃日均请求</div><div class="val">${ins.avgDailyRequests || 0} 次</div></div>
+      <div class="insight-box"><div class="lbl">高峰时段</div><div class="val">${esc(ins.peakHourLabel || '暂无')}</div></div>
+    `;
+    const peakPill = $('#heatmap-peak-pill');
+    if (peakPill) {
+      peakPill.textContent = `✦ 高峰时段: ${ins.peakHourLabel || '暂无'}`;
     }
-    const data = await resp.json();
-    if (data.etag) state.etag = data.etag;
-    if (data.unchanged) {
-      $('#meta-summary').textContent = `会话: ${state.snapshot?.meta?.conversationCount || 0} · 检查: ${fmtTime(data.generatedAt)}`;
-      return;
+
+    const metric = state.heatmapMetric;
+    const daily = snap.heatmaps.daily || [];
+    const maxDaily = Math.max(0.00001, ...daily.map((d) => Number(d[metric] || 0)));
+
+    const firstWeekday = daily[0]?.weekday ?? 0;
+    const cells = [];
+    for (let i = 0; i < firstWeekday; i += 1) cells.push(null);
+    for (const d of daily) cells.push(d);
+
+    const weeks = [];
+    for (let i = 0; i < cells.length; i += 7) {
+      weeks.push(cells.slice(i, i + 7));
     }
-    if (data && data.kpis && data.config) {
-      renderSnapshot(data);
-    } else {
-      $('#meta-summary').textContent = '返回数据结构异常';
-    }
-  } catch (err) {
-    $('#meta-summary').textContent = `连接监测服务失败: ${err?.message || '未知错误'}`;
-  }
-}
 
-async function fetchProxyStatus(forceForm = false, refresh = false) {
-  try {
-    const url = refresh ? '/api/proxy/status?refresh=1' : '/api/proxy/status';
-    const resp = await sidecarFetch(url);
-    if (!resp.ok) return;
-    const data = await resp.json();
-    state.proxyStatus = data;
-    renderProxyTab(data, forceForm);
-  } catch {
-    // Keep existing proxy panel state
-  }
-}
-
-function renderProxyScriptPreview() {
-  const scripts = state.proxyStatus?.scripts || [];
-  const chosen = scripts.find((s) => s.name === state.selectedScript) || scripts[0];
-  if (!chosen) return;
-  state.selectedScript = chosen.name;
-  $('#proxy-script-desc').textContent = chosen.description || '';
-  $('#proxy-script-preview').textContent = chosen.content || '';
-}
-
-function syncProxyPill(data) {
-  const pill = $('#topbar-proxy-pill');
-  if (!pill || !data) return;
-  const isOn = Boolean(data.enabled || data.overallStatus === 'ready');
-  pill.classList.toggle('on', isOn);
-  if (data.overallStatus === 'ready') {
-    pill.textContent = `免 TUN: 已生效 (${data.config?.port || 7890})`;
-  } else if (data.restartRequired) {
-    pill.textContent = '免 TUN: 待完全重启 AGY';
-  } else if (data.enabled) {
-    pill.textContent = `免 TUN: 已开启 (${data.config?.port || 7890})`;
-  } else {
-    pill.textContent = '免 TUN: 未开启';
-  }
-}
-
-function renderProxyTab(data, forceForm = false) {
-  if (!data) return;
-  syncProxyPill(data);
-  const toggleEl = $('#proxy-master-toggle');
-  if (toggleEl) {
-    toggleEl.checked = Boolean(data.enabled);
-  }
-  const switchDesc = $('#proxy-switch-desc');
-  if (switchDesc) {
-    if (data.enabled && data.checks?.userEnvPersisted && !data.checks.userEnvPersisted.ok) {
-      switchDesc.textContent = `检测到 ${data.checks.userEnvPersisted.detail}；请点击右侧「重新写入环境变量」修复`;
-    } else if (data.restartRequired) {
-      switchDesc.textContent = `已写入用户级代理环境变量 (${data.proxyUrl})，请完全退出 Antigravity（含托盘图标）后重新打开使其生效`;
-    } else if (data.enabled) {
-      switchDesc.textContent = `已开启免 TUN 代理 (${data.proxyUrl})，当前进程与用户级环境变量均已就绪`;
-    } else {
-      switchDesc.textContent = '未开启免 TUN 代理；打开右侧开关即可一键写入标准代理环境变量并生成启动器';
-    }
-  }
-
-  const banner = $('#proxy-restart-banner');
-  if (banner) {
-    if (data.lastError) {
-      banner.classList.remove('hidden');
-      banner.classList.add('error');
-      banner.innerHTML = `❌ <strong>免 TUN 操作失败：</strong>${esc(data.lastError)}`;
-    } else if (data.restartRequired) {
-      banner.classList.remove('hidden', 'error');
-      banner.innerHTML = `⚠️ <strong>已写入用户级环境变量（含 <code>HTTPS_PROXY=${esc(data.proxyUrl)}</code>），但当前 Antigravity 进程启动于设置之前。</strong><br>请<strong>完全退出 Antigravity（包括右下角系统托盘图标）后重新打开</strong>；否则 Electron 单实例机制会复用旧进程环境，导致代理不生效。`;
-    } else if (data.enabled && data.checks?.userEnvPersisted && !data.checks.userEnvPersisted.ok) {
-      banner.classList.remove('hidden', 'error');
-      banner.innerHTML = `⚠️ <strong>用户级环境变量写入不完整：</strong>${esc(data.checks.userEnvPersisted.detail)}。请点击上方「重新写入环境变量」完成落盘。`;
-    } else {
-      banner.classList.remove('error');
-      banner.classList.add('hidden');
-      banner.textContent = '';
-    }
-  }
-
-  const badgeMap = {
-    ready: '✅ 免 TUN 代理环境已就绪',
-    partial: '⚠️ 部分就绪（请确认启动器环境变量与 NO_PROXY）',
-    idle: 'ℹ️ 尚未启用本地代理或未继承环境变量',
-  };
-  $('#proxy-overall-badge').textContent = badgeMap[data.overallStatus] || data.overallStatus;
-
-  const checks = Object.values(data.checks || {});
-  $('#proxy-checks-grid').innerHTML = checks.map((c) => `
-    <div class="check-item ${c.ok ? 'ok' : 'warn'}">
-      <div class="quota-row-top">
-        <strong>${c.ok ? '✅' : '⚠️'} ${esc(c.label)}</strong>
-      </div>
-      <div class="hint">${esc(c.detail)}</div>
-    </div>
-  `).join('');
-
-  const ports = data.detectedPorts || [];
-  $('#proxy-detected-ports').innerHTML = ports.length
-    ? ports.map((p) => `
-        <button type="button" class="btn-chip proxy-port-pill" data-scheme="${esc(p.scheme)}" data-port="${p.port}">
-          填入 127.0.0.1:${p.port} · ${esc(p.label)} (${p.latencyMs}ms)
-        </button>
-      `).join('')
-    : '<span class="hint">未探测到常见默认本地代理端口（7890 / 7897 / 10808 / 10809 / 1080 / 20171），请确保代理客户端已开启并在下方手动填写。</span>';
-
-  $$('.proxy-port-pill').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const form = $('#proxy-form');
-      form.scheme.value = btn.dataset.scheme || 'http';
-      form.host.value = '127.0.0.1';
-      form.port.value = btn.dataset.port || '7890';
-      $('#proxy-action-status').textContent = `已填入 127.0.0.1:${form.port.value}，可点击“测试端口连通性”或“保存并生成启动器”`;
-    });
-  });
-
-  const form = $('#proxy-form');
-  if (forceForm || !form.contains(document.activeElement)) {
-    const cfg = data.config || {};
-    form.scheme.value = cfg.scheme || 'http';
-    form.host.value = cfg.host || '127.0.0.1';
-    form.port.value = cfg.port || 7890;
-    form.bypassList.value = cfg.bypassList || 'localhost,127.0.0.1,::1';
-    form.agyExecutablePath.value = cfg.agyExecutablePath || '';
-  }
-
-  const sel = $('#proxy-script-select');
-  const scripts = data.scripts || [];
-  sel.innerHTML = scripts.map((s) => `<option value="${esc(s.name)}">${esc(s.label)}</option>`).join('');
-  if (scripts.some((s) => s.name === state.selectedScript)) {
-    sel.value = state.selectedScript;
-  }
-  renderProxyScriptPreview();
-
-  $('#proxy-launchers-dir').textContent = data.launchersDir
-    ? `本地脚本输出目录: ${data.launchersDir}`
-    : '';
-}
-
-function bindEvents() {
-  $$('#tab-nav button').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.activeTab = btn.dataset.tab;
-      $$('#tab-nav button').forEach((b) => b.classList.toggle('active', b === btn));
-      $$('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `panel-${state.activeTab}`));
-      if (state.activeTab === 'proxy' && !state.proxyStatus) {
-        fetchProxyStatus(true);
+    const dayNames = ['日', '一', '二', '三', '四', '五', '六'];
+    let dailyHtml = `<div class="heatmap-grid" style="grid-template-columns: 28px repeat(${weeks.length}, 1fr);">`;
+    for (let row = 0; row < 7; row += 1) {
+      dailyHtml += `<div class="matrix-label">${dayNames[row]}</div>`;
+      for (let col = 0; col < weeks.length; col += 1) {
+        const cell = weeks[col][row];
+        if (!cell) {
+          dailyHtml += '<div></div>';
+        } else {
+          const val = Number(cell[metric] || 0);
+          const lvl = val <= 0 ? 0 : Math.min(4, Math.ceil((val / maxDaily) * 4));
+          const tip = `${cell.date} (周${dayNames[cell.weekday]})<br>请求: ${fmtInt(cell.requests)} 次<br>Token: ${fmtInt(cell.tokens)}<br>参考费用: ${fmtMoney(cell.costUsd, snap)}`;
+          dailyHtml += `<div class="heat-cell" data-level="${lvl}" data-tip="${esc(tip)}"></div>`;
+        }
       }
-    });
-  });
-
-  on('#topbar-proxy-pill', 'click', () => {
-    const btn = $('#tab-nav button[data-tab="proxy"]');
-    if (btn) btn.click();
-  });
-
-  on('#kpi-monitor-card', 'click', () => {
-    const btn = $('#tab-nav button[data-tab="monitor"]');
-    if (btn) btn.click();
-  });
-
-  on('#conv-select', 'change', (ev) => {
-    state.conversationId = ev.target.value;
-    state.etag = '';
-    fetchTelemetry(true);
-  });
-
-  $$('#scope-group button').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.scope = btn.dataset.scope;
-      state.etag = '';
-      syncControls();
-      fetchTelemetry(true);
-    });
-  });
-
-  $$('#range-group button').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.range = btn.dataset.range;
-      state.etag = '';
-      syncControls();
-      fetchTelemetry(true);
-    });
-  });
-
-  $$('#heatmap-metric-group button').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.heatmapMetric = btn.dataset.metric;
-      syncControls();
-      if (state.snapshot) renderHeatmaps(state.snapshot);
-    });
-  });
-
-  on('#call-search', 'input', (ev) => {
-    state.callSearch = ev.target.value;
-    if (state.snapshot) renderMonitorTab(state.snapshot);
-  });
-
-  on('#call-model-filter', 'change', (ev) => {
-    state.callModel = ev.target.value;
-    if (state.snapshot) renderMonitorTab(state.snapshot);
-  });
-
-  on('#currency-btn', 'click', async () => {
-    const cur = state.currency || state.snapshot?.config?.currency || 'USD';
-    const nextCurrency = cur === 'USD' ? 'CNY' : 'USD';
-    state.currency = nextCurrency;
-    syncControls();
-    if (state.snapshot) renderSnapshot(state.snapshot);
-    try {
-      await sidecarFetch('/api/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ currency: nextCurrency }),
-      });
-    } catch {
-      // Keep UI state even if background persistence fails
     }
-  });
+    dailyHtml += '</div>';
+    dailyHtml += `
+      <div class="heat-legend">
+        <span>少</span>
+        <div class="heat-cell" data-level="0"></div>
+        <div class="heat-cell" data-level="1"></div>
+        <div class="heat-cell" data-level="2"></div>
+        <div class="heat-cell" data-level="3"></div>
+        <div class="heat-cell" data-level="4"></div>
+        <span>多 (最近 84 天，全部本地会话)</span>
+      </div>
+    `;
+    $('#daily-heatmap-wrap').innerHTML = dailyHtml;
 
-  on('#poll-btn', 'click', () => {
-    state.polling = !state.polling;
+    const matrix = snap.heatmaps.hourlyMatrix || [];
+    let maxCell = 0.00001;
+    for (const r of matrix) {
+      for (const c of r) maxCell = Math.max(maxCell, Number(c[metric] || 0));
+    }
+
+    let mHtml = '<div class="matrix-grid"><div></div>';
+    for (let h = 0; h < 24; h += 1) {
+      mHtml += `<div class="matrix-label">${String(h).padStart(2, '0')}</div>`;
+    }
+    for (let w = 0; w < 7; w += 1) {
+      mHtml += `<div class="matrix-label">周${dayNames[w]}</div>`;
+      for (let h = 0; h < 24; h += 1) {
+        const cell = matrix[w]?.[h] || { requests: 0, tokens: 0, costUsd: 0 };
+        const val = Number(cell[metric] || 0);
+        const lvl = val <= 0 ? 0 : Math.min(4, Math.ceil((val / maxCell) * 4));
+        const tip = `周${dayNames[w]} ${String(h).padStart(2, '0')}:00-${String(h).padStart(2, '0')}:59<br>请求: ${fmtInt(cell.requests)} 次<br>Token: ${fmtInt(cell.tokens)}<br>参考费用: ${fmtMoney(cell.costUsd, snap)}`;
+        mHtml += `<div class="heat-cell" data-level="${lvl}" data-tip="${esc(tip)}"></div>`;
+      }
+    }
+    mHtml += '</div>';
+    $('#hourly-matrix-wrap').innerHTML = mHtml;
+
+    $$('#panel-heatmap .heat-cell[data-tip]').forEach((el) => {
+      el.addEventListener('mousemove', (ev) => showTooltip(ev, el.getAttribute('data-tip')));
+      el.addEventListener('mouseleave', hideTooltip);
+    });
+  }
+
+  function renderCostTab(snap) {
+    renderDailyCostChart($('#cost-daily-chart'), snap.dailyTrend, snap);
+    renderModelsTable($('#cost-models-table'), snap.models, snap);
+
+    const convs = [...(snap.conversations || [])].sort((a, b) => b.totalCostUsd - a.totalCostUsd).slice(0, 12);
+    $('#cost-convs-table').innerHTML = convs.length
+      ? convs.map((c, idx) => `
+          <div class="compact-row clickable conv-row" data-conv="${esc(c.id)}">
+            <div class="compact-left">
+              <span class="compact-badge mono">${idx + 1}</span>
+              <div class="compact-text">
+                <div class="compact-title">${esc(c.title)}</div>
+                <div class="compact-sub mono">${fmtInt(c.requestCount)} 次请求 · ${fmtCompact(c.totalTokens)} Token</div>
+              </div>
+            </div>
+            <div class="compact-right mono">
+              <strong>${fmtMoney(c.totalCostUsd, snap)}</strong>
+            </div>
+          </div>
+        `).join('')
+      : '<div class="empty-state">暂无会话数据</div>';
+
+    $$('.conv-row').forEach((row) => {
+      row.addEventListener('click', () => {
+        state.conversationId = row.getAttribute('data-conv') || '';
+        state.scope = 'current';
+        state.etag = '';
+        syncControls();
+        fetchTelemetry(true);
+      });
+    });
+
+    const alerts = snap.quota?.rateLimitEvents || [];
+    $('#rate-limit-list').innerHTML = alerts.length
+      ? alerts.map((a) => `
+          <div class="step-item">
+            <div>
+              <strong>${esc(ALERT_SOURCE_LABELS[a.source] || a.source)}</strong> <span class="hint mono">${fmtTime(a.createdAt)}</span>
+              <div class="hint">${esc(a.excerpt)}</div>
+            </div>
+            <span class="pill bad">告警</span>
+          </div>
+        `).join('')
+      : '<div class="empty-state">未发现 429 / 配额 / 预算超限告警</div>';
+  }
+
+  function renderSnapshot(snap) {
+    state.snapshot = snap;
+    if (!state.currency) state.currency = snap.config.currency;
+    if (!state.conversationId && snap.meta.activeConversationId) {
+      state.conversationId = snap.meta.activeConversationId;
+    }
+
+    const select = $('#conv-select');
+    const currentVal = state.conversationId || snap.meta.activeConversationId;
+    select.innerHTML = (snap.conversations || []).map((c) => {
+      return `<option value="${esc(c.id)}">${esc(c.title)} (${c.requestCount}轮)</option>`;
+    }).join('') || '<option value="">未发现本地会话</option>';
+    if (currentVal) select.value = currentVal;
+
+    $('#meta-summary').textContent = `会话 ${snap.meta.conversationCount} · ${fmtTime(snap.meta.generatedAt)}`;
+
+    const k = snap.kpis;
+    $('#kpi-tokens').textContent = fmtCompact(k.totalTokens);
+    $('#kpi-tokens-sub').textContent = `共 ${fmtInt(k.requests)} 次请求 · 均次 ${fmtCompact(k.avgTokensPerCall)}`;
+    $('#kpi-token-pills').innerHTML = `
+      <span class="pill info">入 ${fmtCompact(k.inputTokens)}</span>
+      <span class="pill good">出 ${fmtCompact(k.outputTokens)}</span>
+    `;
+
+    const dq = snap.quota.dailyRequests;
+    $('#kpi-quota').textContent = `今日 ${fmtInt(dq.used)} 次`;
+    $('#kpi-quota-sub').textContent = `近 5 小时 ${fmtInt(snap.quota.fiveHour.used)} 次 · 本月 ${fmtInt(snap.quota.monthlyRequests.used)} 次`;
+    $('#kpi-quota-foot').textContent = `${snap.quota.pace?.requestsPerHour5h || 0} 次/h · 限流 ${snap.quota.rateLimitEvents.length}`;
+
+    $('#kpi-cost').textContent = fmtMoney(k.totalCostUsd, snap);
+    $('#kpi-cost-sub').textContent = `均次调用约 ${fmtMoney(k.avgCostPerCallUsd, snap)}`;
+    $('#kpi-cost-badge').innerHTML = `<span class="pill">官方 API 参考估算</span>`;
+
+    const procCount = snap.processes?.processCount ?? 0;
+    $('#kpi-monitor').textContent = `${k.activeCallCount} 活跃 / ${procCount} 进程`;
+    $('#kpi-monitor-sub').textContent = `近 5 分钟 ${k.recentCallCount} 次调用 · 进程内存 ${snap.processes?.totalMemoryMB ?? 0} MB`;
+
+    const monitorBadge = $('#nav-badge-monitor');
+    if (monitorBadge) {
+      monitorBadge.textContent = String(procCount);
+    }
+
+    renderDailyTrendChart($('#overview-trend-chart'), snap.dailyTrend, snap);
+    renderQuotaBars($('#overview-quota-bars'), snap.quota, snap);
+    renderOverviewModels($('#overview-models-table'), snap.models, snap);
+    renderMonitorTab(snap);
+    renderHeatmaps(snap);
+    renderCostTab(snap);
     syncControls();
-  });
+  }
 
-  on('#refresh-btn', 'click', () => fetchTelemetry(true));
+  function syncControls() {
+    $$('#scope-group button').forEach((b) => b.classList.toggle('active', b.dataset.scope === state.scope));
+    $$('#range-group button').forEach((b) => b.classList.toggle('active', b.dataset.range === state.range));
+    $$('#heatmap-metric-group button').forEach((b) => b.classList.toggle('active', b.dataset.metric === state.heatmapMetric));
+    const curCode = state.currency || state.snapshot?.config?.currency || 'USD';
+    $('#currency-btn').textContent = curCode === 'CNY' ? '人民币 (¥)' : '美元 ($)';
+    $('#poll-btn').textContent = state.polling ? '暂停' : '恢复';
+    $('#live-dot').classList.toggle('active', state.polling);
+    $('#live-label').textContent = state.polling ? '实时监测 · 2秒' : '已暂停刷新';
+  }
 
-  on('#export-btn', 'click', async () => {
+  async function fetchTelemetry(force = false) {
     const qs = new URLSearchParams({
-      format: 'csv',
       scope: state.scope,
       range: state.range,
     });
     if (state.conversationId) qs.set('conversationId', state.conversationId);
-    const resp = await sidecarFetch(`/api/export?${qs.toString()}`);
-    if (!resp.ok) return;
-    const blob = await resp.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `agy-telemetry-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  });
+    if (!force && state.etag) qs.set('etag', state.etag);
 
-  async function applyProxyToggle(desired) {
-    const toggle = $('#proxy-master-toggle');
-    const reapplyBtn = $('#proxy-reapply-btn');
-    const form = $('#proxy-form');
-    if (toggle) toggle.disabled = true;
-    if (reapplyBtn) reapplyBtn.disabled = true;
+    try {
+      const init = force ? { method: 'GET' } : { method: 'GET', headers: { 'X-Sidecar-Background-Poll': '1' } };
+      const resp = await sidecarFetch(`/api/telemetry?${qs.toString()}`, init);
+      if (!resp.ok) {
+        $('#meta-summary').textContent = `接口响应异常 (${resp.status})`;
+        return;
+      }
+      const data = await resp.json();
+      if (data.etag) state.etag = data.etag;
+      if (data.unchanged) {
+        $('#meta-summary').textContent = `会话 ${state.snapshot?.meta?.conversationCount || 0} · ${fmtTime(data.generatedAt)}`;
+        return;
+      }
+      if (data && data.kpis && data.config) {
+        renderSnapshot(data);
+      } else {
+        $('#meta-summary').textContent = '返回数据结构异常';
+      }
+    } catch (err) {
+      $('#meta-summary').textContent = `连接监测服务失败: ${err?.message || '未知错误'}`;
+    }
+  }
 
-    let scheme = form?.scheme?.value || 'http';
-    let host = form?.host?.value || '127.0.0.1';
-    let port = Number(form?.port?.value || 7890);
+  async function fetchProxyStatus(forceForm = false, refresh = false) {
+    try {
+      const url = refresh ? '/api/proxy/status?refresh=1' : '/api/proxy/status';
+      const resp = await sidecarFetch(url);
+      if (!resp.ok) return;
+      const data = await resp.json();
+      state.proxyStatus = data;
+      renderProxyTab(data, forceForm);
+    } catch {
+      // Keep existing proxy panel state
+    }
+  }
 
-    // If turning ON with unreachable default port while a local proxy port was auto-detected, adopt it smoothly
-    const detected = state.proxyStatus?.detectedPorts || [];
-    const currentReachable = state.proxyStatus?.reachability?.ok;
-    if (desired && !currentReachable && detected.length > 0 && Number(port) === 7890 && !detected.some((p) => p.port === 7890)) {
-      scheme = detected[0].scheme;
-      host = detected[0].host;
-      port = detected[0].port;
-      if (form) {
-        form.scheme.value = scheme;
-        form.host.value = host;
-        form.port.value = port;
+  function renderProxyScriptPreview() {
+    const scripts = state.proxyStatus?.scripts || [];
+    const chosen = scripts.find((s) => s.name === state.selectedScript) || scripts[0];
+    if (!chosen) return;
+    state.selectedScript = chosen.name;
+    $('#proxy-script-desc').textContent = chosen.description || '';
+    $('#proxy-script-preview').textContent = chosen.content || '';
+  }
+
+  function syncProxyPill(data) {
+    const pill = $('#topbar-proxy-pill');
+    const navDot = $('#nav-badge-proxy');
+    const isOn = Boolean(data?.enabled || data?.overallStatus === 'ready');
+    if (navDot) navDot.classList.toggle('on', isOn);
+    if (!pill || !data) return;
+    pill.classList.toggle('on', isOn);
+    if (data.overallStatus === 'ready') {
+      pill.textContent = `免 TUN: 已生效 (${data.config?.port || 7890})`;
+    } else if (data.restartRequired) {
+      pill.textContent = '免 TUN: 待完全重启 AGY';
+    } else if (data.enabled) {
+      pill.textContent = `免 TUN: 已开启 (${data.config?.port || 7890})`;
+    } else {
+      pill.textContent = '免 TUN: 未开启';
+    }
+  }
+
+  function renderProxyTab(data, forceForm = false) {
+    if (!data) return;
+    syncProxyPill(data);
+    const toggleEl = $('#proxy-master-toggle');
+    if (toggleEl) {
+      toggleEl.checked = Boolean(data.enabled);
+    }
+    const switchDesc = $('#proxy-switch-desc');
+    if (switchDesc) {
+      if (data.enabled && data.checks?.userEnvPersisted && !data.checks.userEnvPersisted.ok) {
+        switchDesc.textContent = `检测到 ${data.checks.userEnvPersisted.detail}；请点击右侧「重新写入环境变量」修复`;
+      } else if (data.restartRequired) {
+        switchDesc.textContent = `已写入用户级代理环境变量 (${data.proxyUrl})，请完全退出 Antigravity（含托盘图标）后重新打开使其生效`;
+      } else if (data.enabled) {
+        switchDesc.textContent = `已开启免 TUN 代理 (${data.proxyUrl})，当前进程与用户级环境变量均已就绪`;
+      } else {
+        switchDesc.textContent = '未开启免 TUN 代理；打开右侧开关即可一键写入标准代理环境变量并生成启动器';
       }
     }
 
-    $('#proxy-switch-desc').textContent = desired ? '正在写入并校验免 TUN 代理环境变量...' : '正在关闭免 TUN 代理并清理环境变量...';
+    const banner = $('#proxy-restart-banner');
+    if (banner) {
+      if (data.lastError) {
+        banner.hidden = false;
+        banner.classList.add('error');
+        banner.innerHTML = `❌ <strong>免 TUN 操作失败：</strong>${esc(data.lastError)}`;
+      } else if (data.restartRequired) {
+        banner.hidden = false;
+        banner.classList.remove('error');
+        banner.innerHTML = `⚠️ <strong>已写入用户级环境变量（含 <code>HTTPS_PROXY=${esc(data.proxyUrl)}</code>），但当前 Antigravity 进程启动于设置之前。</strong><br>请<strong>完全退出 Antigravity（包括右下角系统托盘图标）后重新打开</strong>；否则 Electron 单实例机制会复用旧进程环境，导致代理不生效。`;
+      } else if (data.enabled && data.checks?.userEnvPersisted && !data.checks.userEnvPersisted.ok) {
+        banner.hidden = false;
+        banner.classList.remove('error');
+        banner.innerHTML = `⚠️ <strong>用户级环境变量写入不完整：</strong>${esc(data.checks.userEnvPersisted.detail)}。请点击上方「重新写入环境变量」完成落盘。`;
+      } else {
+        banner.classList.remove('error');
+        banner.hidden = true;
+        banner.textContent = '';
+      }
+    }
 
-    try {
-      const resp = await sidecarFetch('/api/proxy/toggle', {
+    const badgeMap = {
+      ready: '✅ 免 TUN 代理环境已就绪',
+      partial: '⚠️ 部分就绪（请确认启动器环境变量与 NO_PROXY）',
+      idle: 'ℹ️ 尚未启用本地代理或未继承环境变量',
+    };
+    $('#proxy-overall-badge').textContent = badgeMap[data.overallStatus] || data.overallStatus;
+
+    const checks = Object.values(data.checks || {});
+    $('#proxy-checks-grid').innerHTML = checks.map((c) => `
+      <div class="check-item ${c.ok ? 'ok' : 'warn'}">
+        <div class="quota-row-top">
+          <strong>${c.ok ? '✅' : '⚠️'} ${esc(c.label)}</strong>
+        </div>
+        <div class="hint">${esc(c.detail)}</div>
+      </div>
+    `).join('');
+
+    const ports = data.detectedPorts || [];
+    $('#proxy-detected-ports').innerHTML = ports.length
+      ? ports.map((p) => `
+          <button type="button" class="btn-chip proxy-port-pill" data-scheme="${esc(p.scheme)}" data-port="${p.port}">
+            填入 127.0.0.1:${p.port} · ${esc(p.label)} (${p.latencyMs}ms)
+          </button>
+        `).join('')
+      : '<span class="hint">未探测到常见默认本地代理端口（7890 / 7897 / 10808 / 10809 / 1080 / 20171），请确保代理客户端已开启并在下方手动填写。</span>';
+
+    $$('.proxy-port-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const form = $('#proxy-form');
+        form.scheme.value = btn.dataset.scheme || 'http';
+        form.host.value = '127.0.0.1';
+        form.port.value = btn.dataset.port || '7890';
+        $('#proxy-action-status').textContent = `已填入 127.0.0.1:${form.port.value}，可点击“测试代理与 Google API 隧道”或“保存并生成启动器”`;
+      });
+    });
+
+    const form = $('#proxy-form');
+    if (forceForm || !form.contains(document.activeElement)) {
+      const cfg = data.config || {};
+      form.scheme.value = cfg.scheme || 'http';
+      form.host.value = cfg.host || '127.0.0.1';
+      form.port.value = cfg.port || 7890;
+      form.bypassList.value = cfg.bypassList || 'localhost,127.0.0.1,::1';
+      form.agyExecutablePath.value = cfg.agyExecutablePath || '';
+    }
+
+    const sel = $('#proxy-script-select');
+    const scripts = data.scripts || [];
+    sel.innerHTML = scripts.map((s) => `<option value="${esc(s.name)}">${esc(s.label)}</option>`).join('');
+    if (scripts.some((s) => s.name === state.selectedScript)) {
+      sel.value = state.selectedScript;
+    }
+    renderProxyScriptPreview();
+
+    $('#proxy-launchers-dir').textContent = data.launchersDir
+      ? `本地脚本输出目录: ${data.launchersDir}`
+      : '';
+  }
+
+  function bindEvents() {
+    $$('#tab-nav button').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab, true));
+    });
+
+    on('#topbar-proxy-pill', 'click', () => switchTab('proxy', true));
+    on('#kpi-monitor-card', 'click', () => switchTab('monitor', true));
+    on('#kpi-monitor-card', 'keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        switchTab('monitor', true);
+      }
+    });
+
+    on('#conv-select', 'change', (ev) => {
+      state.conversationId = ev.target.value;
+      state.etag = '';
+      fetchTelemetry(true);
+    });
+
+    $$('#scope-group button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.scope = btn.dataset.scope;
+        state.etag = '';
+        syncControls();
+        fetchTelemetry(true);
+      });
+    });
+
+    $$('#range-group button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.range = btn.dataset.range;
+        state.etag = '';
+        syncControls();
+        fetchTelemetry(true);
+      });
+    });
+
+    $$('#heatmap-metric-group button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.heatmapMetric = btn.dataset.metric;
+        syncControls();
+        if (state.snapshot) renderHeatmaps(state.snapshot);
+      });
+    });
+
+    on('#call-search', 'input', (ev) => {
+      state.callSearch = ev.target.value;
+      if (state.snapshot) renderMonitorTab(state.snapshot);
+    });
+
+    on('#call-model-filter', 'change', (ev) => {
+      state.callModel = ev.target.value;
+      if (state.snapshot) renderMonitorTab(state.snapshot);
+    });
+
+    on('#currency-btn', 'click', async () => {
+      const cur = state.currency || state.snapshot?.config?.currency || 'USD';
+      const nextCurrency = cur === 'USD' ? 'CNY' : 'USD';
+      state.currency = nextCurrency;
+      syncControls();
+      if (state.snapshot) renderSnapshot(state.snapshot);
+      try {
+        await sidecarFetch('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ currency: nextCurrency }),
+        });
+      } catch {
+        // Keep UI state even if background persistence fails
+      }
+    });
+
+    on('#poll-btn', 'click', () => {
+      state.polling = !state.polling;
+      syncControls();
+    });
+
+    on('#refresh-btn', 'click', () => fetchTelemetry(true));
+
+    on('#export-btn', 'click', async () => {
+      const qs = new URLSearchParams({
+        format: 'csv',
+        scope: state.scope,
+        range: state.range,
+      });
+      if (state.conversationId) qs.set('conversationId', state.conversationId);
+      const resp = await sidecarFetch(`/api/export?${qs.toString()}`);
+      if (!resp.ok) return;
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `agy-telemetry-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    async function applyProxyToggle(desired) {
+      const toggle = $('#proxy-master-toggle');
+      const reapplyBtn = $('#proxy-reapply-btn');
+      const form = $('#proxy-form');
+      if (toggle) toggle.disabled = true;
+      if (reapplyBtn) reapplyBtn.disabled = true;
+
+      let scheme = form?.scheme?.value || 'http';
+      let host = form?.host?.value || '127.0.0.1';
+      let port = Number(form?.port?.value || 7890);
+
+      const detected = state.proxyStatus?.detectedPorts || [];
+      const currentReachable = state.proxyStatus?.reachability?.ok;
+      if (desired && !currentReachable && detected.length > 0 && Number(port) === 7890 && !detected.some((p) => p.port === 7890)) {
+        scheme = detected[0].scheme;
+        host = detected[0].host;
+        port = detected[0].port;
+        if (form) {
+          form.scheme.value = scheme;
+          form.host.value = host;
+          form.port.value = port;
+        }
+      }
+
+      $('#proxy-switch-desc').textContent = desired ? '正在写入并校验免 TUN 代理环境变量...' : '正在关闭免 TUN 代理并清理环境变量...';
+
+      try {
+        const resp = await sidecarFetch('/api/proxy/toggle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            enabled: desired,
+            scheme,
+            host,
+            port,
+            bypassList: form?.bypassList?.value,
+            agyExecutablePath: form?.agyExecutablePath?.value,
+          }),
+        });
+        if (!resp.ok) {
+          if (toggle) toggle.checked = !desired;
+          $('#proxy-switch-desc').textContent = `切换失败 (${resp.status})`;
+          return;
+        }
+        let res = await resp.json();
+        let tries = 0;
+        while (res.pending && res.jobId && tries < 60) {
+          tries += 1;
+          await new Promise((r) => setTimeout(r, 150));
+          const pollResp = await sidecarFetch(`/api/proxy/toggle?jobId=${encodeURIComponent(res.jobId)}`);
+          if (!pollResp.ok) break;
+          res = await pollResp.json();
+        }
+        $('#proxy-switch-desc').textContent = res.message || (desired ? '免 TUN 代理已开启' : '免 TUN 代理已关闭');
+        $('#proxy-action-status').textContent = res.message || '';
+        if (!res.ok) {
+          if (toggle) toggle.checked = Boolean(res.enabled);
+          const banner = $('#proxy-restart-banner');
+          if (banner) {
+            banner.hidden = false;
+            banner.classList.add('error');
+            banner.innerHTML = `❌ <strong>免 TUN 操作失败：</strong>${esc(res.message || '环境变量写入失败')}`;
+          }
+        }
+        await fetchProxyStatus(true, true);
+        setTimeout(() => fetchProxyStatus(false, false), 600);
+      } catch {
+        if (toggle) toggle.checked = !desired;
+        $('#proxy-switch-desc').textContent = '切换失败，请重试';
+      } finally {
+        if (toggle) toggle.disabled = false;
+        if (reapplyBtn) reapplyBtn.disabled = false;
+      }
+    }
+
+    on('#proxy-master-toggle', 'change', (ev) => {
+      void applyProxyToggle(Boolean(ev.target.checked));
+    });
+
+    on('#proxy-reapply-btn', 'click', () => {
+      const toggle = $('#proxy-master-toggle');
+      if (toggle) toggle.checked = true;
+      void applyProxyToggle(true);
+    });
+
+    on('#proxy-launch-btn', 'click', async () => {
+      const form = $('#proxy-form');
+      $('#proxy-action-status').textContent = '正在通过外部合规启动器拉起 Antigravity...';
+      const resp = await sidecarFetch('/api/proxy/launch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          enabled: desired,
-          scheme,
-          host,
-          port,
+          scheme: form?.scheme?.value || 'http',
+          host: form?.host?.value || '127.0.0.1',
+          port: Number(form?.port?.value || 7890),
           bypassList: form?.bypassList?.value,
           agyExecutablePath: form?.agyExecutablePath?.value,
         }),
       });
+      if (resp.ok) {
+        const res = await resp.json();
+        $('#proxy-action-status').textContent = res.message || '已拉起代理会话';
+      }
+    });
+
+    on('#proxy-rescan-btn', 'click', () => {
+      fetchProxyStatus(false, true);
+      setTimeout(() => fetchProxyStatus(false, false), 650);
+    });
+
+    on('#proxy-script-select', 'change', (ev) => {
+      state.selectedScript = ev.target.value;
+      renderProxyScriptPreview();
+    });
+
+    on('#proxy-test-btn', 'click', async () => {
+      const form = $('#proxy-form');
+      $('#proxy-test-result').textContent = '正在测试代理端口与 Google API CONNECT 隧道...';
+      const resp = await sidecarFetch('/api/proxy/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scheme: form.scheme.value,
+          host: form.host.value,
+          port: Number(form.port.value),
+          verifyTunnel: true,
+        }),
+      });
       if (!resp.ok) {
-        if (toggle) toggle.checked = !desired;
-        $('#proxy-switch-desc').textContent = `切换失败 (${resp.status})`;
+        $('#proxy-test-result').textContent = `测试请求失败 (${resp.status})`;
         return;
       }
       let res = await resp.json();
       let tries = 0;
-      while (res.pending && res.jobId && tries < 60) {
+      while (res.pending && res.testId && tries < 35) {
         tries += 1;
         await new Promise((r) => setTimeout(r, 150));
-        const pollResp = await sidecarFetch(`/api/proxy/toggle?jobId=${encodeURIComponent(res.jobId)}`);
+        const pollResp = await sidecarFetch(`/api/proxy/test?testId=${encodeURIComponent(res.testId)}`);
         if (!pollResp.ok) break;
         res = await pollResp.json();
       }
-      $('#proxy-switch-desc').textContent = res.message || (desired ? '免 TUN 代理已开启' : '免 TUN 代理已关闭');
-      $('#proxy-action-status').textContent = res.message || '';
-      if (!res.ok) {
-        if (toggle) toggle.checked = Boolean(res.enabled);
-        const banner = $('#proxy-restart-banner');
-        if (banner) {
-          banner.classList.remove('hidden');
-          banner.classList.add('error');
-          banner.innerHTML = `❌ <strong>免 TUN 操作失败：</strong>${esc(res.message || '环境变量写入失败')}`;
-        }
+      if (res.ok && res.tunnelOk === true) {
+        $('#proxy-test-result').textContent = `✅ TCP ${res.latencyMs}ms · Google API CONNECT 隧道 200 OK (${res.target})`;
+      } else if (res.ok) {
+        $('#proxy-test-result').textContent = `✅ ${res.tunnelStatus || `${res.proxyUrl} 可达`} (${res.latencyMs}ms)`;
+      } else {
+        $('#proxy-test-result').textContent = `❌ 连接失败：${res.proxyUrl} (${res.error || '不可达'})`;
       }
-      await fetchProxyStatus(true, true);
-      setTimeout(() => fetchProxyStatus(false, false), 600);
-    } catch {
-      if (toggle) toggle.checked = !desired;
-      $('#proxy-switch-desc').textContent = '切换失败，请重试';
-    } finally {
-      if (toggle) toggle.disabled = false;
-      if (reapplyBtn) reapplyBtn.disabled = false;
-    }
-  }
-
-  on('#proxy-master-toggle', 'change', (ev) => {
-    void applyProxyToggle(Boolean(ev.target.checked));
-  });
-
-  on('#proxy-reapply-btn', 'click', () => {
-    const toggle = $('#proxy-master-toggle');
-    if (toggle) toggle.checked = true;
-    void applyProxyToggle(true);
-  });
-
-  on('#proxy-launch-btn', 'click', async () => {
-    const form = $('#proxy-form');
-    $('#proxy-action-status').textContent = '正在通过外部合规启动器拉起 Antigravity...';
-    const resp = await sidecarFetch('/api/proxy/launch', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        scheme: form?.scheme?.value || 'http',
-        host: form?.host?.value || '127.0.0.1',
-        port: Number(form?.port?.value || 7890),
-        bypassList: form?.bypassList?.value,
-        agyExecutablePath: form?.agyExecutablePath?.value,
-      }),
     });
-    if (resp.ok) {
-      const res = await resp.json();
-      $('#proxy-action-status').textContent = res.message || '已拉起代理会话';
-    }
-  });
 
-  on('#proxy-rescan-btn', 'click', () => {
-    fetchProxyStatus(false, true);
-    setTimeout(() => fetchProxyStatus(false, false), 650);
-  });
-
-  on('#proxy-script-select', 'change', (ev) => {
-    state.selectedScript = ev.target.value;
-    renderProxyScriptPreview();
-  });
-
-  on('#proxy-test-btn', 'click', async () => {
-    const form = $('#proxy-form');
-    $('#proxy-test-result').textContent = '正在测试代理端口与 Google API CONNECT 隧道...';
-    const resp = await sidecarFetch('/api/proxy/test', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    on('#proxy-form', 'submit', async (ev) => {
+      ev.preventDefault();
+      const form = ev.target;
+      const payload = {
         scheme: form.scheme.value,
         host: form.host.value,
         port: Number(form.port.value),
-        verifyTunnel: true,
-      }),
+        bypassList: form.bypassList.value,
+        agyExecutablePath: form.agyExecutablePath.value,
+      };
+      const resp = await sidecarFetch('/api/proxy/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        $('#proxy-action-status').textContent = `已保存配置并在 ${data.dir} 生成 ${data.files.length} 个启动器脚本`;
+        await fetchProxyStatus(true, true);
+        setTimeout(() => fetchProxyStatus(false, false), 500);
+      }
     });
-    if (!resp.ok) {
-      $('#proxy-test-result').textContent = `测试请求失败 (${resp.status})`;
-      return;
-    }
-    let res = await resp.json();
-    let tries = 0;
-    while (res.pending && res.testId && tries < 35) {
-      tries += 1;
-      await new Promise((r) => setTimeout(r, 150));
-      const pollResp = await sidecarFetch(`/api/proxy/test?testId=${encodeURIComponent(res.testId)}`);
-      if (!pollResp.ok) break;
-      res = await pollResp.json();
-    }
-    if (res.ok && res.tunnelOk === true) {
-      $('#proxy-test-result').textContent = `✅ TCP ${res.latencyMs}ms · Google API CONNECT 隧道 200 OK (${res.target})`;
-    } else if (res.ok) {
-      $('#proxy-test-result').textContent = `✅ ${res.tunnelStatus || `${res.proxyUrl} 可达`} (${res.latencyMs}ms)`;
-    } else {
-      $('#proxy-test-result').textContent = `❌ 连接失败：${res.proxyUrl} (${res.error || '不可达'})`;
-    }
-  });
 
-  on('#proxy-form', 'submit', async (ev) => {
-    ev.preventDefault();
-    const form = ev.target;
-    const payload = {
-      scheme: form.scheme.value,
-      host: form.host.value,
-      port: Number(form.port.value),
-      bypassList: form.bypassList.value,
-      agyExecutablePath: form.agyExecutablePath.value,
-    };
-    const resp = await sidecarFetch('/api/proxy/generate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+    on('#proxy-copy-btn', 'click', async () => {
+      const text = $('#proxy-script-preview').textContent || '';
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        $('#proxy-action-status').textContent = `已复制 ${state.selectedScript} 到剪贴板`;
+      } catch {
+        $('#proxy-action-status').textContent = '当前环境不支持剪贴板写入，请使用“下载脚本”或手动框选复制';
+      }
     });
-    if (resp.ok) {
-      const data = await resp.json();
-      $('#proxy-action-status').textContent = `已保存配置并在 ${data.dir} 生成 ${data.files.length} 个启动器脚本`;
-      await fetchProxyStatus(true, true);
-      setTimeout(() => fetchProxyStatus(false, false), 500);
-    }
-  });
 
-  on('#proxy-copy-btn', 'click', async () => {
-    const text = $('#proxy-script-preview').textContent || '';
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      $('#proxy-action-status').textContent = `已复制 ${state.selectedScript} 到剪贴板`;
-    } catch {
-      $('#proxy-action-status').textContent = '当前环境不支持剪贴板写入，请使用“下载脚本”或手动框选复制';
-    }
-  });
+    on('#proxy-download-btn', 'click', async () => {
+      const file = state.selectedScript || 'launch-agy-proxy.bat';
+      const resp = await sidecarFetch(`/api/proxy/download?file=${encodeURIComponent(file)}`);
+      if (!resp.ok) return;
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+  }
 
-  on('#proxy-download-btn', 'click', async () => {
-    const file = state.selectedScript || 'launch-agy-proxy.bat';
-    const resp = await sidecarFetch(`/api/proxy/download?file=${encodeURIComponent(file)}`);
-    if (!resp.ok) return;
-    const blob = await resp.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = file;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  });
-}
-
-bindEvents();
-fetchTelemetry(true);
-fetchProxyStatus(true, false);
-setInterval(() => {
-  if (state.polling) fetchTelemetry(false);
-}, 2000);
+  bindEvents();
+  fetchTelemetry(true);
+  fetchProxyStatus(true, false);
+  setInterval(() => {
+    if (state.polling) fetchTelemetry(false);
+  }, 2000);
 })();

@@ -1,8 +1,8 @@
 {
   "name": "agy-telemetry-monitor",
-  "version": "2.3.1",
+  "version": "2.4.0",
   "type": "module",
-  "description": "AGY 监测插件 (v2.3.1)：本地只读 Token 分析、官方 API 模型参考费用、活动热力图、实时 AI 调用流、进程监视与合规免 TUN 代理助手。",
+  "description": "AGY 监测插件 (v2.4.0)：现代极简 Bento 工作台 UI、本地只读 Token 分析、官方 API 模型参考费用、活动热力图、实时 AI 调用流、进程监视与合规免 TUN 代理助手。",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "preview": "node scripts/dev-preview.mjs",
