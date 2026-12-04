@@ -1,6 +1,18 @@
 # AGY 监测面板 (`agy-telemetry-monitor` v2.4.0)
 
+> **官方合规与零封号风险声明**：本插件**严格遵守 Google Antigravity (AGY) 官方协议、服务条款与插件规范，无任何违背官方规则的操作，不存在封号风险**。所有监测均基于本地只读文件与官方标准扩展接口实现，**零客户端修改、零配置篡改、零 DLL 注入、零内存补丁、零 TLS/MITM 流量劫持、零账号凭证读取或外部遥测上传**。详见 [合规性与安全设计](./docs/COMPLIANCE_AND_SECURITY.md)。
+
 面向 Google Antigravity (AGY) 的**官方合规本地只读监测与免 TUN 代理助手插件**。聚焦提供 AGY 原生之外的量化分析、客户端主题原生同步、实时 AI 调用流、本地进程只读监视，以及零客户端修改的**免 TUN 代理助手**。
+
+---
+
+## 安全合规承诺（无封号风险保障）
+
+- **100% 官方扩展点运行**：仅通过 `plugin.json`、`mcp_config.json`、只读被动 `hooks.json`、`sidecars`（`sidecar_sdk`）和 `skills` 运行，不触碰任何非公开或侵入式接口。
+- **绝不修改客户端或核心配置**：不修改 Antigravity 安装目录、ASAR 资源包、内置插件及 `~/.gemini/config/config.json`；所有插件数据隔离保存在官方分配的 `${PLUGIN_DATA}` 目录。
+- **绝不拦截或篡改 AI 调用**：`hooks.json` **未注册 `PreToolUse`**，仅作被动生命周期记录；`Stop` 恒返回放行。
+- **免 TUN 模式纯标准机制**：仅基于 Windows/POSIX 标准代理环境变量（`HKCU:\Environment` / Shell）与官方 Electron 启动参数（`--proxy-server` / `--proxy-bypass-list`），绝不使用 DLL 注入或本地根证书解密，并强制在 `NO_PROXY` 中保留 `localhost,127.0.0.1,::1` 保护本地通信。
+- **100% 本地闭环**：零外部 npm 依赖、零外部 CDN 请求、零数据外传。
 
 ---
 
