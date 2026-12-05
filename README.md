@@ -1,4 +1,4 @@
-# AGY 监测面板 (`agy-telemetry-monitor` v2.4.0)
+# AGY 监测面板 (`agy-telemetry-monitor` v2.6.0)
 
 > **官方合规与零封号风险声明**：本插件**严格遵守 Google Antigravity (AGY) 官方协议、服务条款与插件规范，无任何违背官方规则的操作，不存在封号风险**。所有监测均基于本地只读文件与官方标准扩展接口实现，**零客户端修改、零配置篡改、零 DLL 注入、零内存补丁、零 TLS/MITM 流量劫持、零账号凭证读取或外部遥测上传**。详见 [合规性与安全设计](./docs/COMPLIANCE_AND_SECURITY.md)。
 
@@ -16,21 +16,21 @@
 
 ---
 
-## v2.4.0 核心特性
+## v2.6.0 核心特性
 
 1. **Token 消耗与趋势分析**：统计多会话/单会话输入输出 Token、均次消耗与每日堆叠趋势图，支持一键导出中文表头 CSV / JSON 报表。
 2. **近期调用频次与限流监测**：统计近 5 小时 / 今日 / 本月真实请求次数、5 小时调用速率与每日预计请求数，捕捉本地 `429` / `RESOURCE_EXHAUSTED` / `MAX_TOKEN_BUDGET_EXCEEDED` 告警。
 3. **官方 API 模型参考费用（只读）**：严格按各模型对应官方 API 公开定价（Gemini 4 Hydrogen/Neon/Carbon/Argon、Gemini 3.8/3.1/2.5、Claude Opus/Sonnet 5.5 等）估算参考费用（支持美元 / 人民币切换），明确标注非官方账单。
-4. **84 天翡翠绿活动热力图与高峰洞察**：GitHub 风格 84 天日历热力图、7×24 小时活跃矩阵，以及连续活跃天数、活跃日均请求、峰值日期与高峰时段分析。
+4. **84 天与 7×2h 靛紫活动热力图**：总览内置 MailPulse 风格 `7 × 2h` 活跃时段矩阵（含峰值时间高亮胶囊与维度切换），热力图专页提供 84 天日历与 `7 × 24` 全时段矩阵。
 5. **实时 AI 调用流与本地进程监视器**：
    - 实时查看最近 AI 模型调用流（支持模型筛选、关键词检索与 `PreInvocation` 进行中状态指示）。
    - 只读展示允许列表内的本地相关进程（`antigravity`、`language_server`、`node`、`python`、`git`、`mcp`）内存/CPU 与插件自检健康度。
 6. **合规免 TUN 代理助手（一键开关 + 注册表回读校验）**：
    - 使用原子 `HKCU:\Environment` 注册表写入 + 单次 `WM_SETTINGCHANGE` 广播与强制回读校验，彻底修复 `HTTPS_PROXY` 写入超时缺失问题。
-   - 自动只读探测系统代理（WinINET / `scutil`）、用户级环境变量完整度与本机 `127.0.0.1` 常见代理端口，并提供一键 TCP 连通性测速。
+   - 自动只读探测系统代理（WinINET / `scutil`）、用户级环境变量完整度与本机 `127.0.0.1` 常见代理端口，并提供一键 TCP 连通性与 Google API `HTTP CONNECT` 隧道验证。
    - **强制回环保护与重启提示**：自动确保 `NO_PROXY` 包含 `localhost,127.0.0.1,::1`，并在 Electron 单实例未完全重启时显示明确退出重开横幅。
    - **零客户端修改的免 TUN 方案**：自动生成并支持复制/下载独立启动脚本（`launch-agy-proxy.bat`、`launch-agy-proxy.ps1`、`apply-user-env.ps1`、`clear-user-env.ps1`、`agy-proxy-env.sh`），**绝不做 DLL 注入或 MITM TLS 流量劫持**。
-7. **现代极简 Bento 工作台 & 原生跟随 AGY 主题**：基于 `@container` 容器查询自适应 Sidecar 窄侧栏与宽屏双栏工作台，集成 View Transitions 丝滑标签切换、`@starting-style` 动画、分段微块进度条及 `/preload.js` 宿主深浅色原生同步。
+7. **Crisp Light Bento 工作台 & 自定义主题色**：采用冷灰白画布 `#F6F7F9` 搭配纯白卡片 `#FFFFFF`（`border-[#EAECEF]`、零嵌套虚线分割 `#E5E7EB`、`#F2F4F7` 内嵌洞察条）、4 枚彩色语义图标方块、品牌靛蓝 `#635BFF` / `#ECEBFE` 离散微块进度条，支持侧边栏一键切换预设/自定义主题强调色（含热力图与微块实时联动及本地持久化）和 `/preload.js` 宿主深浅色原生同步。
 
 ---
 

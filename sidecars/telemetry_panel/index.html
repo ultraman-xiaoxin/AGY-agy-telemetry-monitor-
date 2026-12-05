@@ -10,7 +10,7 @@
 </head>
 <body>
   <div class="bento-shell">
-    <!-- Left Navigation Rail (auto-collapses to compact header on narrow side panes via @container) -->
+    <!-- Floating Left Navigation Rail (auto-collapses to compact header on narrow side panes via @container) -->
     <aside class="bento-sidebar" aria-label="主导航">
       <div class="sidebar-brand">
         <img src="/logo.svg" alt="AGY 监测面板" class="brand-logo" />
@@ -21,46 +21,55 @@
       </div>
 
       <nav class="bento-nav" id="tab-nav" aria-label="功能导航">
-        <div class="nav-group-label">核心监测</div>
+        <div class="nav-group-label">MAIN MENU · 核心监测</div>
         <button type="button" data-tab="overview" class="nav-item active" aria-current="page">
-          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
-            <rect x="3" y="3" width="6" height="6" rx="1.6" />
-            <rect x="11" y="3" width="6" height="6" rx="1.6" />
-            <rect x="3" y="11" width="6" height="6" rx="1.6" />
-            <rect x="11" y="11" width="6" height="6" rx="1.6" />
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="7" height="7" x="3" y="3" rx="1" />
+            <rect width="7" height="7" x="14" y="3" rx="1" />
+            <rect width="7" height="7" x="14" y="14" rx="1" />
+            <rect width="7" height="7" x="3" y="14" rx="1" />
           </svg>
           <span class="nav-label">总览</span>
         </button>
 
         <button type="button" data-tab="monitor" class="nav-item">
-          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
-            <path d="M2.5 10h3l2-5 3.5 10 2.5-5h4" stroke-linecap="round" stroke-linejoin="round" />
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />
           </svg>
           <span class="nav-label">调用与进程</span>
           <span class="nav-badge mono" id="nav-badge-monitor">0</span>
         </button>
 
         <button type="button" data-tab="heatmap" class="nav-item">
-          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
-            <rect x="3" y="4" width="14" height="13" rx="2.2" />
-            <path d="M7 2.5v3M13 2.5v3M3 8.5h14" stroke-linecap="round" />
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 2v4" />
+            <path d="M16 2v4" />
+            <rect width="18" height="18" x="3" y="4" rx="2" />
+            <path d="M3 10h18" />
+            <path d="M8 14h.01" />
+            <path d="M12 14h.01" />
+            <path d="M16 14h.01" />
+            <path d="M8 18h.01" />
+            <path d="M12 18h.01" />
+            <path d="M16 18h.01" />
           </svg>
           <span class="nav-label">活动热力图</span>
         </button>
 
         <button type="button" data-tab="cost" class="nav-item">
-          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
-            <circle cx="10" cy="10" r="7" />
-            <path d="M10 6v8M12.4 7.8c0-.9-1.1-1.4-2.4-1.4s-2.3.5-2.3 1.4 1 1.3 2.3 1.5 2.4.6 2.4 1.6-1.1 1.5-2.4 1.5-2.4-.5-2.4-1.4" stroke-linecap="round" />
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
+            <path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8" />
+            <path d="M12 17.5v-11" />
           </svg>
           <span class="nav-label">模型参考费用</span>
         </button>
 
-        <div class="nav-group-label">网络与代理</div>
+        <div class="nav-group-label">NETWORK · 网络与代理</div>
         <button type="button" data-tab="proxy" class="nav-item">
-          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
-            <path d="M10 2.6 16 5.2v4.6c0 3.7-2.6 6.7-6 7.7-3.4-1-6-4-6-7.7V5.2L10 2.6Z" stroke-linejoin="round" />
-            <path d="m7.6 10.2 1.7 1.7 3.3-3.5" stroke-linecap="round" stroke-linejoin="round" />
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+            <path d="m9 12 2 2 4-4" />
           </svg>
           <span class="nav-label">免 TUN 代理</span>
           <span class="nav-dot" id="nav-badge-proxy" aria-hidden="true"></span>
@@ -72,27 +81,58 @@
           <span id="live-dot" class="status-dot active"></span>
           <span id="live-label">实时监测 · 2秒</span>
         </div>
+        <div class="accent-picker" id="accent-picker" role="group" aria-label="自定义主题色">
+          <span class="accent-label">主题色</span>
+          <div class="accent-swatches">
+            <button type="button" class="accent-dot active" data-accent="#635bff" style="--swatch:#635bff" title="靛紫 (默认)" aria-label="靛紫"></button>
+            <button type="button" class="accent-dot" data-accent="#10b981" style="--swatch:#10b981" title="碧绿" aria-label="碧绿"></button>
+            <button type="button" class="accent-dot" data-accent="#3b82f6" style="--swatch:#3b82f6" title="晴蓝" aria-label="晴蓝"></button>
+            <button type="button" class="accent-dot" data-accent="#e11d48" style="--swatch:#e11d48" title="玫红" aria-label="玫红"></button>
+            <button type="button" class="accent-dot" data-accent="#d97706" style="--swatch:#d97706" title="琥珀" aria-label="琥珀"></button>
+            <button type="button" class="accent-dot" data-accent="#18181b" style="--swatch:#18181b" title="炭黑" aria-label="炭黑"></button>
+            <label class="accent-custom" title="自定义任意主题色">
+              <input type="color" id="accent-color-input" value="#635bff" aria-label="自定义主题色" />
+              <span class="accent-custom-ring" aria-hidden="true">+</span>
+            </label>
+          </div>
+        </div>
         <div class="theme-badge" id="theme-badge">跟随客户端主题</div>
         <div class="compliance-mini">零客户端修改 · 仅本地只读分析</div>
       </div>
     </aside>
 
-    <!-- Main Workspace Frame -->
+    <!-- Main Crisp Light Bento Workspace -->
     <div class="bento-main">
-      <!-- Top Breadcrumb + Utility Strip -->
-      <header class="bento-utilitybar">
+      <!-- Top Breadcrumb & Utility Bar -->
+      <header class="bento-topbar">
         <div class="breadcrumb-area">
-          <span class="crumb-root">监测工作区</span>
-          <span class="crumb-sep" aria-hidden="true">›</span>
+          <svg class="ui-icon-xs crumb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="7" height="7" x="3" y="3" rx="1" />
+            <rect width="7" height="7" x="14" y="3" rx="1" />
+            <rect width="7" height="7" x="14" y="14" rx="1" />
+            <rect width="7" height="7" x="3" y="14" rx="1" />
+          </svg>
+          <span class="crumb-root">工作区</span>
+          <svg class="ui-icon-xs crumb-sep" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m9 18 6-6-6-6" />
+          </svg>
           <span class="crumb-cur" id="breadcrumb-current">总览</span>
           <button type="button" id="topbar-proxy-pill" class="proxy-status-pill" title="点击切换到免 TUN 代理设置">免 TUN: 检测中</button>
         </div>
 
         <div class="utility-controls">
-          <select id="conv-select" class="select-ctrl" title="选择会话"></select>
-          <button type="button" id="currency-btn" class="btn-chip" title="切换显示币种">美元 ($)</button>
-          <button type="button" id="poll-btn" class="btn-chip" title="暂停/恢复自动刷新">暂停</button>
-          <button type="button" id="refresh-btn" class="btn-chip" title="立即刷新">刷新</button>
+          <select id="conv-select" class="select-ctrl compact-select" title="选择会话"></select>
+          <button type="button" id="currency-btn" class="ui-btn" title="切换显示币种">美元 ($)</button>
+          <button type="button" id="poll-btn" class="ui-btn" title="暂停/恢复自动刷新">暂停</button>
+          <button type="button" id="refresh-btn" class="ui-btn" title="立即刷新">
+            <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+              <path d="M21 3v5h-5" />
+              <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+              <path d="M8 16H3v5" />
+            </svg>
+            <span>刷新</span>
+          </button>
           <span id="meta-summary" class="meta-pill mono">正在连接...</span>
         </div>
       </header>
@@ -118,111 +158,190 @@
               <button type="button" data-range="all">全部</button>
             </div>
 
-            <button type="button" id="export-btn" class="btn-chip btn-export" title="导出调用明细 CSV">
-              <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                <path d="M8 2.5v7.5m0 0L5 7m3 3 3-3M3 12.5h10" stroke-linecap="round" stroke-linejoin="round" />
+            <button type="button" id="export-btn" class="ui-btn btn-export" title="导出调用明细 CSV">
+              <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" x2="12" y1="15" y2="3" />
               </svg>
               <span>导出 CSV</span>
             </button>
           </div>
         </div>
 
-        <!-- Unified 4-Cell Bento KPI Strip -->
-        <section class="kpi-bento" id="kpi-grid" aria-label="核心指标">
-          <article class="kpi-cell">
-            <div class="kpi-head">
-              <span class="kpi-icon amber">⚡</span>
-              <span class="kpi-label">Token 消耗总量</span>
-            </div>
-            <div class="kpi-mid">
-              <div class="kpi-value" id="kpi-tokens">--</div>
-              <div class="token-pills" id="kpi-token-pills"></div>
-            </div>
-            <div class="kpi-foot" id="kpi-tokens-sub">--</div>
-          </article>
-
-          <article class="kpi-cell">
-            <div class="kpi-head">
-              <span class="kpi-icon blue">◎</span>
-              <span class="kpi-label">近期调用频次</span>
-            </div>
-            <div class="kpi-mid">
-              <div class="kpi-value" id="kpi-quota">--</div>
-              <span class="kpi-chip" id="kpi-quota-foot">速率 --</span>
-            </div>
-            <div class="kpi-foot" id="kpi-quota-sub">--</div>
-          </article>
-
-          <article class="kpi-cell">
-            <div class="kpi-head">
-              <span class="kpi-icon purple">◈</span>
-              <span class="kpi-label">参考估算费用</span>
-            </div>
-            <div class="kpi-mid">
-              <div class="kpi-value" id="kpi-cost">--</div>
-              <div class="kpi-badge-row" id="kpi-cost-badge"></div>
-            </div>
-            <div class="kpi-foot" id="kpi-cost-sub">--</div>
-          </article>
-
-          <article class="kpi-cell clickable" id="kpi-monitor-card" tabindex="0" role="button" title="点击切换到调用与进程监测">
-            <div class="kpi-head">
-              <span class="kpi-icon green">◉</span>
-              <span class="kpi-label">实时调用与进程</span>
-            </div>
-            <div class="kpi-mid">
-              <div class="kpi-value" id="kpi-monitor">--</div>
-              <span class="kpi-arrow" aria-hidden="true">↗</span>
-            </div>
-            <div class="kpi-foot" id="kpi-monitor-sub">--</div>
-          </article>
-        </section>
-
         <!-- View-Transitioned Main Stage -->
         <main id="tab-content" class="bento-stage">
-          <!-- Overview Tab -->
+          <!-- Overview Tab (MailPulse Unified Bento Sheet + Trend Card) -->
           <section class="tab-panel active" id="panel-overview">
-            <div class="bento-grid asymmetric">
-              <div class="bento-card">
-                <div class="card-head">
-                  <div>
-                    <h3>每日 Token 与请求趋势</h3>
-                    <span class="hint">堆叠柱：输入 Token / 输出 Token · 折线：请求次数</span>
+            <div class="bento-sheet">
+              <!-- Top 4-Column KPI Strip -->
+              <div class="kpi-strip" id="kpi-grid" role="region" aria-label="核心指标">
+                <article class="kpi-cell">
+                  <div class="kpi-head">
+                    <span class="kpi-icon amber" aria-hidden="true">
+                      <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />
+                      </svg>
+                    </span>
+                    <span class="kpi-label">Token 消耗总量</span>
+                    <span class="kpi-more" aria-hidden="true">
+                      <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" />
+                      </svg>
+                    </span>
                   </div>
-                </div>
-                <div id="overview-trend-chart" class="chart-box"></div>
+                  <div class="kpi-mid">
+                    <div class="kpi-value" id="kpi-tokens"><span class="skeleton-line"></span></div>
+                    <div class="token-pills" id="kpi-token-pills"></div>
+                  </div>
+                  <div class="kpi-foot" id="kpi-tokens-sub">输入 Token + 输出 Token 累计</div>
+                </article>
+
+                <article class="kpi-cell">
+                  <div class="kpi-head">
+                    <span class="kpi-icon blue" aria-hidden="true">
+                      <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m12 14 4-4" />
+                        <path d="M3.34 19a10 10 0 1 1 17.32 0" />
+                      </svg>
+                    </span>
+                    <span class="kpi-label">近期调用频次</span>
+                    <span class="kpi-more" aria-hidden="true">
+                      <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" />
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="kpi-mid">
+                    <div class="kpi-value" id="kpi-quota"><span class="skeleton-line"></span></div>
+                    <span class="kpi-pill info" id="kpi-quota-foot">速率 --</span>
+                  </div>
+                  <div class="kpi-foot" id="kpi-quota-sub">近 5 小时 ÷ 窗口调用统计</div>
+                </article>
+
+                <article class="kpi-cell">
+                  <div class="kpi-head">
+                    <span class="kpi-icon indigo" aria-hidden="true">
+                      <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="8" cy="8" r="6" />
+                        <path d="M18.09 10.37A6 6 0 1 1 10.34 18" />
+                        <path d="M7 6h1v4" />
+                        <path d="m16.71 13.88.7.71-2.82 2.82" />
+                      </svg>
+                    </span>
+                    <span class="kpi-label">参考估算费用</span>
+                    <span class="kpi-more" aria-hidden="true">
+                      <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" />
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="kpi-mid">
+                    <div class="kpi-value" id="kpi-cost"><span class="skeleton-line"></span></div>
+                    <div class="kpi-badge-row" id="kpi-cost-badge"></div>
+                  </div>
+                  <div class="kpi-foot" id="kpi-cost-sub">按官方 API 公开单价估算</div>
+                </article>
+
+                <article class="kpi-cell clickable" id="kpi-monitor-card" tabindex="0" role="button" title="点击切换到调用与进程监测">
+                  <div class="kpi-head">
+                    <span class="kpi-icon emerald" aria-hidden="true">
+                      <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <rect width="16" height="16" x="4" y="4" rx="2" />
+                        <rect width="6" height="6" x="9" y="9" rx="1" />
+                        <path d="M15 2v2" /><path d="M15 20v2" />
+                        <path d="M2 15h2" /><path d="M2 9h2" />
+                        <path d="M20 15h2" /><path d="M20 9h2" />
+                        <path d="M9 2v2" /><path d="M9 20v2" />
+                      </svg>
+                    </span>
+                    <span class="kpi-label">实时调用与进程</span>
+                    <span class="kpi-more" aria-hidden="true">
+                      <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M7 7h10v10" /><path d="M7 17 17 7" />
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="kpi-mid">
+                    <div class="kpi-value" id="kpi-monitor"><span class="skeleton-line"></span></div>
+                    <span class="kpi-pill good" id="kpi-monitor-badge">实时监测 ↗</span>
+                  </div>
+                  <div class="kpi-foot" id="kpi-monitor-sub">允许列表本地进程只读监视</div>
+                </article>
               </div>
 
-              <div class="bento-card">
-                <div class="card-head">
-                  <div>
-                    <h3>调用频次与速率概览</h3>
-                    <span class="hint" id="quota-pace-hint">基于最近 5 小时真实本地调用统计</span>
+              <!-- Middle Asymmetric Row (Best Time Matrix + Segmented Block Funnel) -->
+              <div class="sheet-row asymmetric">
+                <div class="sheet-cell">
+                  <div class="card-head">
+                    <div>
+                      <h3>活跃时段分布</h3>
+                      <span class="hint">按本地星期与 2 小时窗口统计活跃强度</span>
+                    </div>
+                    <div class="head-right-group">
+                      <span class="insight-pill brand" id="overview-peak-pill">
+                        <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
+                        </svg>
+                        <span>高峰: 暂无</span>
+                      </span>
+                      <select id="overview-heatmap-metric" class="select-ctrl compact-select" title="切换热力图统计维度">
+                        <option value="requests">请求次数</option>
+                        <option value="tokens">Token 数</option>
+                        <option value="costUsd">参考费用</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div id="overview-heatmap-wrap" class="overview-heatmap-wrap">
+                    <div class="skeleton-block"></div>
                   </div>
                 </div>
-                <div id="overview-quota-bars" class="meter-list"></div>
+
+                <div class="sheet-cell">
+                  <div class="card-head">
+                    <div>
+                      <h3>调用频次与速率</h3>
+                      <span class="hint" id="quota-pace-hint">基于最近 5 小时真实本地调用统计</span>
+                    </div>
+                  </div>
+                  <div id="overview-quota-bars" class="funnel-list"></div>
+                </div>
+              </div>
+
+              <!-- Bottom Dual Row (Recent Calls + Model Engagement Share) -->
+              <div class="sheet-row dual">
+                <div class="sheet-cell">
+                  <div class="card-head">
+                    <div>
+                      <h3>最近 AI 调用</h3>
+                      <span class="hint">只读本地轨迹 · 含步骤与工具明细</span>
+                    </div>
+                  </div>
+                  <div id="overview-calls-preview" class="compact-list"></div>
+                </div>
+
+                <div class="sheet-cell">
+                  <div class="card-head">
+                    <div>
+                      <h3>模型消耗分布</h3>
+                      <span class="hint">按 Token 占比、请求次数与官方参考费用汇总</span>
+                    </div>
+                  </div>
+                  <div id="overview-models-table" class="engage-list"></div>
+                </div>
               </div>
             </div>
 
-            <div class="bento-grid">
-              <div class="bento-card">
-                <div class="card-head">
-                  <div>
-                    <h3>最近 AI 调用预览</h3>
-                    <span class="hint">只读本地轨迹 · 含进行中 Hook 状态</span>
-                  </div>
+            <!-- Standalone Daily Trend Bento Card -->
+            <div class="bento-card">
+              <div class="card-head">
+                <div>
+                  <h3>每日 Token 与请求趋势</h3>
+                  <span class="hint">堆叠柱：输入 Token / 输出 Token · 折线：请求次数</span>
                 </div>
-                <div id="overview-calls-preview" class="compact-list"></div>
               </div>
-
-              <div class="bento-card">
-                <div class="card-head">
-                  <div>
-                    <h3>模型消耗分布</h3>
-                    <span class="hint">按 Token 总量降序与占比</span>
-                  </div>
-                </div>
-                <div id="overview-models-table" class="meter-list"></div>
+              <div id="overview-trend-chart" class="chart-box">
+                <div class="skeleton-block"></div>
               </div>
             </div>
           </section>
@@ -237,7 +356,7 @@
                 </div>
                 <div class="filter-bar">
                   <input type="search" id="call-search" class="input-ctrl" placeholder="搜索模型 / 工具 / 会话..." />
-                  <select id="call-model-filter" class="select-ctrl">
+                  <select id="call-model-filter" class="select-ctrl compact-select">
                     <option value="">全部模型</option>
                   </select>
                 </div>
@@ -279,18 +398,38 @@
           <section class="tab-panel" id="panel-proxy">
             <div class="proxy-hero">
               <div class="proxy-hero-left">
-                <div class="proxy-hero-icon">🛡️</div>
+                <div class="proxy-hero-icon" aria-hidden="true">
+                  <svg class="ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+                    <path d="m9 12 2 2 4-4" />
+                  </svg>
+                </div>
                 <div>
                   <div class="proxy-hero-title">免 TUN 代理模式 · 一键开关</div>
                   <div class="hint" id="proxy-switch-desc">开启后将自动写入用户级标准代理环境变量（含 NO_PROXY 本地回环保护）并生成启动器，零客户端修改</div>
                 </div>
               </div>
               <div class="proxy-hero-actions">
-                <button type="button" id="proxy-reapply-btn" class="btn-chip" title="立即重新写入并校验 HKCU 用户级代理环境变量（含 HTTPS_PROXY）">重新写入环境变量</button>
-                <button type="button" id="proxy-launch-btn" class="btn-chip" title="通过外部独立启动器立即拉起代理模式 AGY">以代理启动 AGY</button>
-                <label class="apple-switch" title="一键开启 / 关闭免 TUN 代理">
-                  <input type="checkbox" id="proxy-master-toggle" />
-                  <span class="apple-switch-slider"></span>
+                <button type="button" id="proxy-reapply-btn" class="ui-btn" title="立即重新写入并校验 HKCU 用户级代理环境变量（含 HTTPS_PROXY）">
+                  <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                    <path d="M3 3v5h5" />
+                    <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                    <path d="M16 16h5v5" />
+                  </svg>
+                  <span>重新写入环境变量</span>
+                </button>
+                <button type="button" id="proxy-launch-btn" class="ui-btn" title="通过外部独立启动器立即拉起代理模式 AGY">
+                  <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M15 3h6v6" />
+                    <path d="M10 14 21 3" />
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                  </svg>
+                  <span>以代理启动 AGY</span>
+                </button>
+                <label class="ui-switch" title="一键开启 / 关闭免 TUN 代理">
+                  <input type="checkbox" id="proxy-master-toggle" aria-label="一键开启或关闭免 TUN 代理" />
+                  <span class="ui-switch-track"></span>
                 </label>
               </div>
             </div>
@@ -319,7 +458,7 @@
               <div id="proxy-checks-grid" class="check-grid"></div>
               <div class="card-head" style="margin-block-start:14px">
                 <h3>自动探测到的本地代理端口 (127.0.0.1)</h3>
-                <button type="button" id="proxy-rescan-btn" class="btn-chip">重新探测</button>
+                <button type="button" id="proxy-rescan-btn" class="ui-btn">重新探测</button>
               </div>
               <div id="proxy-detected-ports" class="token-pills"></div>
             </div>
@@ -354,8 +493,8 @@
                     </label>
                   </div>
                   <div class="btn-row">
-                    <button type="submit" class="btn-primary">保存并生成启动器</button>
-                    <button type="button" id="proxy-test-btn" class="btn-chip">测试代理与 Google API 隧道</button>
+                    <button type="submit" class="ui-btn-primary">保存并生成启动器</button>
+                    <button type="button" id="proxy-test-btn" class="ui-btn">测试代理与 Google API 隧道</button>
                   </div>
                 </form>
                 <div id="proxy-test-result" class="hint" style="margin-block-start:8px"></div>
@@ -368,9 +507,15 @@
                     <span class="hint">外部可审计脚本，一键复制或下载</span>
                   </div>
                   <div class="filter-bar">
-                    <select id="proxy-script-select" class="select-ctrl"></select>
-                    <button type="button" id="proxy-copy-btn" class="btn-chip">一键复制</button>
-                    <button type="button" id="proxy-download-btn" class="btn-chip">下载脚本</button>
+                    <select id="proxy-script-select" class="select-ctrl compact-select"></select>
+                    <button type="button" id="proxy-copy-btn" class="ui-btn">
+                      <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                        <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                      </svg>
+                      <span>一键复制</span>
+                    </button>
+                    <button type="button" id="proxy-download-btn" class="ui-btn">下载脚本</button>
                   </div>
                 </div>
                 <div id="proxy-script-desc" class="hint" style="margin-block-end:6px"></div>
@@ -391,7 +536,12 @@
                   <span class="hint">按本地日期统计最近 12 周请求分布</span>
                 </div>
                 <div class="head-right-group">
-                  <span class="insight-pill" id="heatmap-peak-pill">✦ 高峰时段: 暂无</span>
+                  <span class="insight-pill brand" id="heatmap-peak-pill">
+                    <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
+                    </svg>
+                    <span>高峰时段: 暂无</span>
+                  </span>
                   <div class="segmented" id="heatmap-metric-group">
                     <button type="button" data-metric="requests" class="active">请求次数</button>
                     <button type="button" data-metric="tokens">Token 数</button>
@@ -406,7 +556,7 @@
               <div class="card-head">
                 <div>
                   <h3>7 × 24 时段活跃强度矩阵</h3>
-                  <span class="hint">按本地时区星期与小时统计请求密度</span>
+                  <span class="hint">按本地时区星期与小时统计活跃密度</span>
                 </div>
               </div>
               <div id="hourly-matrix-wrap" class="matrix-wrap"></div>

@@ -6,6 +6,7 @@
     scope: 'current',
     range: 'session',
     currency: null,
+    themeColor: null,
     heatmapMetric: 'requests',
     callSearch: '',
     callModel: '',
@@ -60,6 +61,19 @@
     if (el) el.addEventListener(ev, fn);
   };
 
+  const ICONS = {
+    'check-circle': '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+    'alert-triangle': '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+    'x-circle': '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
+    sparkles: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
+    info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  };
+
+  function iconSvg(name, cls = 'ui-icon') {
+    const body = ICONS[name] || ICONS.info;
+    return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  }
+
   async function sidecarFetch(path, init = {}) {
     const f = window.sidecar?.fetch ? window.sidecar.fetch.bind(window.sidecar) : fetch;
     return f(path, init);
@@ -106,6 +120,52 @@
   });
   if (window.matchMedia) {
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => syncScheme());
+  }
+
+  function applyThemeColor(hex) {
+    const clean = typeof hex === 'string' && /^#[0-9a-fA-F]{6}$/.test(hex.trim())
+      ? hex.trim().toLowerCase()
+      : '#635bff';
+    state.themeColor = clean;
+    try {
+      localStorage.setItem('agy_tm_theme_color', clean);
+    } catch {
+      // Ignore storage errors inside restricted iframes
+    }
+    const root = document.documentElement;
+    if (clean === '#635bff') {
+      root.style.removeProperty('--brand');
+      root.removeAttribute('data-custom-accent');
+    } else {
+      root.style.setProperty('--brand', clean);
+      root.dataset.customAccent = '1';
+    }
+    $$('#accent-picker .accent-dot').forEach((btn) => {
+      const match = (btn.dataset.accent || '').toLowerCase() === clean;
+      btn.classList.toggle('active', match);
+      btn.setAttribute('aria-pressed', match ? 'true' : 'false');
+    });
+    const pickerInput = $('#accent-color-input');
+    if (pickerInput) pickerInput.value = clean;
+  }
+
+  async function persistThemeColor(color) {
+    try {
+      await sidecarFetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ themeColor: color }),
+      });
+    } catch {
+      // Keep UI state even if background persistence fails
+    }
+  }
+
+  try {
+    const cachedAccent = localStorage.getItem('agy_tm_theme_color');
+    if (cachedAccent) applyThemeColor(cachedAccent);
+  } catch {
+    // Ignore storage read errors
   }
 
   const fmtInt = (n) => Number(n || 0).toLocaleString('en-US');
@@ -157,14 +217,14 @@
     if (tip) tip.hidden = true;
   }
 
-  // ---------- Segmented Micro-Block Meter (Bento Funnel / Share Style) ----------
-  function renderBlockMeter(ratio, tone = 'good', segments = 16) {
+  // ---------- Signature Discrete Segmented Block Progress ----------
+  function renderBlockMeter(ratio, segments = 22) {
     const clamped = Math.max(0, Math.min(1, Number(ratio) || 0));
     const filled = clamped <= 0 ? 0 : Math.max(1, Math.round(clamped * segments));
     let html = '<div class="block-meter" aria-hidden="true">';
     for (let i = 0; i < segments; i += 1) {
-      const cls = i < filled ? `block-pip filled ${tone}` : 'block-pip';
-      html += `<span class="${cls}" style="--pip-i:${i}"></span>`;
+      const cls = i < filled ? 'block-pip filled' : 'block-pip';
+      html += `<span class="${cls}"></span>`;
     }
     html += '</div>';
     return html;
@@ -251,10 +311,8 @@
       const tip = `${d.date}<br>请求: ${fmtInt(d.requests)} 次<br>输入 Token: ${fmtInt(d.inputTokens)}<br>输出 Token: ${fmtInt(d.outputTokens)}<br>参考费用: ${fmtMoney(d.costUsd, snap)}`;
       bars.push(
         `<g class="chart-bar" data-tip="${esc(tip)}">` +
-        `<g class="chart-bar-anim" style="--bar-i:${idx}">` +
-        `<rect x="${x.toFixed(1)}" y="${yIn.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0, hIn).toFixed(1)}" rx="2.5" fill="var(--tm-primary)" opacity="0.82"/>` +
-        `<rect x="${x.toFixed(1)}" y="${yOut.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0, hOut).toFixed(1)}" rx="2.5" fill="var(--tm-accent-2)" opacity="0.88"/>` +
-        `</g>` +
+        `<rect x="${x.toFixed(1)}" y="${yIn.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0, hIn).toFixed(1)}" rx="2.5" fill="var(--brand)" opacity="0.9"/>` +
+        `<rect x="${x.toFixed(1)}" y="${yOut.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0, hOut).toFixed(1)}" rx="2.5" fill="var(--brand-light)" opacity="0.88"/>` +
         `<rect x="${x.toFixed(1)}" y="${padT}" width="${slot.toFixed(1)}" height="${plotH}" fill="transparent"/>` +
         `</g>`
       );
@@ -263,24 +321,24 @@
     const polyPoints = linePts.map((p) => `${p.cx.toFixed(1)},${p.cy.toFixed(1)}`).join(' ');
     const dots = linePts
       .filter((p) => p.req > 0)
-      .map((p) => `<circle cx="${p.cx.toFixed(1)}" cy="${p.cy.toFixed(1)}" r="2.6" fill="var(--tm-card-solid)" stroke="var(--tm-warn)" stroke-width="1.8"/>`)
+      .map((p) => `<circle cx="${p.cx.toFixed(1)}" cy="${p.cy.toFixed(1)}" r="2.6" fill="var(--bg-card)" stroke="var(--sem-emerald)" stroke-width="1.7"/>`)
       .join('');
 
     container.innerHTML = `
       <svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}">
-        <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="var(--tm-border)" />
-        <line x1="${padL}" y1="${padT + plotH * 0.5}" x2="${w - padR}" y2="${padT + plotH * 0.5}" stroke="var(--tm-border)" stroke-dasharray="3 3" />
-        <text x="4" y="${padT + 10}" fill="var(--tm-fg-muted)" font-size="10">${fmtCompact(maxTok)}</text>
-        <text x="4" y="${padT + plotH}" fill="var(--tm-fg-muted)" font-size="10">0</text>
-        <text x="${w - padR + 5}" y="${padT + 10}" fill="var(--tm-warn)" font-size="10">${maxReq}次</text>
-        <text x="${w - padR + 5}" y="${padT + plotH}" fill="var(--tm-warn)" font-size="10">0</text>
+        <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="var(--border-card)" />
+        <line x1="${padL}" y1="${padT + plotH * 0.5}" x2="${w - padR}" y2="${padT + plotH * 0.5}" stroke="var(--border-dashed)" stroke-dasharray="3 3" />
+        <text x="4" y="${padT + 10}" fill="var(--ink-muted)" font-size="10">${fmtCompact(maxTok)}</text>
+        <text x="4" y="${padT + plotH}" fill="var(--ink-muted)" font-size="10">0</text>
+        <text x="${w - padR + 5}" y="${padT + 10}" fill="var(--sem-emerald)" font-size="10">${maxReq}次</text>
+        <text x="${w - padR + 5}" y="${padT + plotH}" fill="var(--sem-emerald)" font-size="10">0</text>
         ${bars.join('')}
-        <polyline fill="none" stroke="var(--tm-warn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${polyPoints}" />
+        <polyline fill="none" stroke="var(--sem-emerald)" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" points="${polyPoints}" />
         ${dots}
-        <g transform="translate(${padL},${h - 8})" font-size="10" fill="var(--tm-fg-muted)">
-          <rect width="8" height="8" rx="2" y="-8" fill="var(--tm-primary)"/><text x="12" y="0">输入 Token</text>
-          <rect width="8" height="8" rx="2" x="82" y="-8" fill="var(--tm-accent-2)"/><text x="94" y="0">输出 Token</text>
-          <line x1="164" y1="-4" x2="178" y2="-4" stroke="var(--tm-warn)" stroke-width="2"/><text x="182" y="0">每日请求次数</text>
+        <g transform="translate(${padL},${h - 8})" font-size="10" fill="var(--ink-secondary)">
+          <rect width="8" height="8" rx="2" y="-8" fill="var(--brand)"/><text x="12" y="0">输入 Token</text>
+          <rect width="8" height="8" rx="2" x="82" y="-8" fill="var(--brand-light)"/><text x="94" y="0">输出 Token</text>
+          <line x1="164" y1="-4" x2="178" y2="-4" stroke="var(--sem-emerald)" stroke-width="1.85"/><text x="182" y="0">每日请求次数</text>
         </g>
       </svg>
     `;
@@ -315,7 +373,7 @@
       const tip = `${d.date}<br>参考费用: ${fmtMoney(d.costUsd, snap)}<br>请求: ${fmtInt(d.requests)} 次<br>Token: ${fmtInt(d.totalTokens)}`;
       return (
         `<g class="chart-bar" data-tip="${esc(tip)}">` +
-        `<rect class="chart-bar-anim" style="--bar-i:${idx}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1.5, bh).toFixed(1)}" rx="3" fill="var(--tm-primary)" opacity="0.88"/>` +
+        `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1.5, bh).toFixed(1)}" rx="2.5" fill="var(--brand)" opacity="0.88"/>` +
         `<rect x="${x.toFixed(1)}" y="${padT}" width="${slot.toFixed(1)}" height="${plotH}" fill="transparent"/>` +
         `</g>`
       );
@@ -323,10 +381,10 @@
 
     container.innerHTML = `
       <svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}">
-        <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="var(--tm-border)" />
-        <line x1="${padL}" y1="${padT + plotH * 0.5}" x2="${w - padR}" y2="${padT + plotH * 0.5}" stroke="var(--tm-border)" stroke-dasharray="3 3" />
-        <text x="4" y="${padT + 10}" fill="var(--tm-fg-muted)" font-size="10">${fmtMoney(maxCost, snap)}</text>
-        <text x="4" y="${padT + plotH}" fill="var(--tm-fg-muted)" font-size="10">0</text>
+        <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="var(--border-card)" />
+        <line x1="${padL}" y1="${padT + plotH * 0.5}" x2="${w - padR}" y2="${padT + plotH * 0.5}" stroke="var(--border-dashed)" stroke-dasharray="3 3" />
+        <text x="4" y="${padT + 10}" fill="var(--ink-muted)" font-size="10">${fmtMoney(maxCost, snap)}</text>
+        <text x="4" y="${padT + plotH}" fill="var(--ink-muted)" font-size="10">0</text>
         ${bars}
       </svg>
     `;
@@ -348,24 +406,24 @@
     const monCost = Number(quota.monthlyCostUsd?.used || 0);
 
     const rows = [
-      { label: '近 5 小时请求次数', value: `${fmtInt(r5h)} 次`, ratio: r5h / reqBase, tone: 'good' },
-      { label: '今日请求次数', value: `${fmtInt(rDay)} 次`, ratio: rDay / reqBase, tone: 'good' },
-      { label: '本月请求次数', value: `${fmtInt(rMonth)} 次`, ratio: rMonth > 0 ? 1 : 0, tone: 'primary' },
-      { label: '今日 Token 总量', value: fmtCompact(dayTok), ratio: dayTok > 0 ? 0.72 : 0, tone: 'purple' },
-      { label: '本月官方参考费用', value: fmtMoney(monCost, snap), ratio: monCost > 0 ? 0.56 : 0, tone: 'warn' },
+      { label: '近 5 小时请求次数', value: `${fmtInt(r5h)} 次`, meta: `${pace.requestsPerHour5h || 0} 次/h`, ratio: r5h / reqBase },
+      { label: '今日请求次数', value: `${fmtInt(rDay)} 次`, meta: `${reqBase > 0 ? Math.round((rDay / reqBase) * 100) : 0}%`, ratio: rDay / reqBase },
+      { label: '本月请求次数', value: `${fmtInt(rMonth)} 次`, meta: rMonth > 0 ? '100%' : '0%', ratio: rMonth > 0 ? 1 : 0 },
+      { label: '今日 Token 总量', value: fmtCompact(dayTok), meta: '日累计', ratio: dayTok > 0 ? 0.72 : 0 },
+      { label: '本月官方参考费用', value: fmtMoney(monCost, snap), meta: '参考值', ratio: monCost > 0 ? 0.56 : 0 },
     ];
 
     const footerBanner = quota.rateLimitEvents.length
-      ? `<div class="insight-banner warn"><span>⚠</span><span>检测到 ${quota.rateLimitEvents.length} 条本地限流或配额告警记录</span></div>`
-      : `<div class="insight-banner"><span>✦</span><span>近 5 小时调用速率 ${pace.requestsPerHour5h || 0} 次/小时 · 未检测到本地限流中断</span></div>`;
+      ? `<div class="insight-callout warn">${iconSvg('alert-triangle', 'ui-icon-xs status-icon-bad')}<span>检测到 ${quota.rateLimitEvents.length} 条本地限流或配额告警记录</span></div>`
+      : `<div class="insight-callout">${iconSvg('sparkles', 'ui-icon-xs status-icon-brand')}<span>近 5 小时调用速率 ${pace.requestsPerHour5h || 0} 次/小时 · 未检测到本地限流中断</span></div>`;
 
     container.innerHTML = rows.map((r) => `
       <div class="meter-row">
         <div class="meter-top">
           <span class="meter-name">${r.label}</span>
-          <span class="meter-val mono"><strong>${r.value}</strong></span>
+          <span class="meter-val mono"><span class="hint">${esc(r.meta)}</span> <strong>${r.value}</strong></span>
         </div>
-        ${renderBlockMeter(r.ratio, r.tone, 16)}
+        ${renderBlockMeter(r.ratio, 26)}
       </div>
     `).join('') + footerBanner;
   }
@@ -375,16 +433,94 @@
       container.innerHTML = '<div class="empty-state">暂无模型消耗数据</div>';
       return;
     }
-    const tones = ['good', 'primary', 'purple', 'warn'];
-    container.innerHTML = models.slice(0, 6).map((m, idx) => `
-      <div class="meter-row">
-        <div class="meter-top">
-          <span class="meter-name" title="${esc(m.model)}"><strong>${esc(m.label)}</strong> <span class="hint mono">(${fmtInt(m.requests)}次)</span></span>
-          <span class="meter-val mono"><strong>${fmtCompact(m.totalTokens)}</strong> · ${fmtMoney(m.costUsd, snap)} <span class="hint">(${m.sharePct.toFixed(1)}%)</span></span>
+    const dotClasses = ['amber', 'blue', 'indigo', 'emerald', 'rose'];
+    container.innerHTML = models.slice(0, 5).map((m, idx) => `
+      <div class="engage-row" title="${esc(m.model)}">
+        <div class="engage-left">
+          <span class="engage-dot ${dotClasses[idx % dotClasses.length]}" aria-hidden="true"></span>
+          <span class="engage-name">${esc(m.label)}</span>
         </div>
-        ${renderBlockMeter(m.sharePct / 100, tones[idx % tones.length], 16)}
+        ${renderBlockMeter(m.sharePct / 100, 12)}
+        <div class="engage-right mono">
+          <span class="engage-pct">${m.sharePct.toFixed(0)}%</span>
+          <span class="engage-meta">${fmtCompact(m.totalTokens)} · ${fmtMoney(m.costUsd, snap)}</span>
+        </div>
       </div>
     `).join('');
+  }
+
+  function renderOverviewHeatmap(snap) {
+    const wrap = $('#overview-heatmap-wrap');
+    if (!wrap) return;
+    const ins = snap.heatmaps?.insights || {};
+    const peakPill = $('#overview-peak-pill');
+    if (peakPill) {
+      peakPill.innerHTML = `${iconSvg('sparkles', 'ui-icon-xs')}<span>高峰: ${esc(ins.peakHourLabel || '暂无')}</span>`;
+    }
+
+    const metric = state.heatmapMetric;
+    const matrix = snap.heatmaps?.hourlyMatrix || [];
+    const weekdayOrder = [1, 2, 3, 4, 5, 6, 0];
+    const weekdayLabels = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+    const buckets = weekdayOrder.map((w) => {
+      const row = [];
+      for (let b = 0; b < 12; b += 1) {
+        const h1 = b * 2;
+        const h2 = h1 + 1;
+        const c1 = matrix[w]?.[h1] || { requests: 0, tokens: 0, costUsd: 0 };
+        const c2 = matrix[w]?.[h2] || { requests: 0, tokens: 0, costUsd: 0 };
+        row.push({
+          w,
+          h1,
+          h2,
+          requests: Number(c1.requests || 0) + Number(c2.requests || 0),
+          tokens: Number(c1.tokens || 0) + Number(c2.tokens || 0),
+          costUsd: Number(c1.costUsd || 0) + Number(c2.costUsd || 0),
+        });
+      }
+      return row;
+    });
+
+    let maxVal = 0.00001;
+    for (const row of buckets) {
+      for (const cell of row) maxVal = Math.max(maxVal, Number(cell[metric] || 0));
+    }
+
+    let html = '<div class="overview-matrix-grid">';
+    for (const row of buckets) {
+      html += `<div class="matrix-label">${weekdayLabels[row[0].w]}</div>`;
+      for (const cell of row) {
+        const val = Number(cell[metric] || 0);
+        const ratio = val <= 0 ? 0 : Math.min(1, val / maxVal);
+        const lvl = val <= 0 ? 0 : Math.min(4, Math.ceil(ratio * 4));
+        const pct = val <= 0 ? 0 : Math.round(16 + Math.pow(ratio, 0.72) * 84);
+        const tip = `${weekdayLabels[cell.w]} ${String(cell.h1).padStart(2, '0')}:00-${String(cell.h2).padStart(2, '0')}:59<br>请求: ${fmtInt(cell.requests)} 次<br>Token: ${fmtInt(cell.tokens)}<br>参考费用: ${fmtMoney(cell.costUsd, snap)}`;
+        html += `<div class="heat-cell" data-level="${lvl}"${val > 0 ? ` data-active="1" style="--heat-pct:${pct}%"` : ''} data-tip="${esc(tip)}"></div>`;
+      }
+    }
+    html += '<div></div>';
+    for (let b = 0; b < 12; b += 1) {
+      html += `<div class="matrix-label mono">${String(b * 2).padStart(2, '0')}</div>`;
+    }
+    html += '</div>';
+    html += `
+      <div class="heat-legend">
+        <span>少</span>
+        <div class="heat-cell" data-level="0"></div>
+        <div class="heat-cell" data-level="1"></div>
+        <div class="heat-cell" data-level="2"></div>
+        <div class="heat-cell" data-level="3"></div>
+        <div class="heat-cell" data-level="4"></div>
+        <span>多 (7×2h 紫色渐变活跃强度)</span>
+      </div>
+    `;
+    wrap.innerHTML = html;
+
+    wrap.querySelectorAll('.heat-cell[data-tip]').forEach((el) => {
+      el.addEventListener('mousemove', (ev) => showTooltip(ev, el.getAttribute('data-tip')));
+      el.addEventListener('mouseleave', hideTooltip);
+    });
   }
 
   function renderOverviewCalls(container, calls, snap) {
@@ -559,7 +695,7 @@
     `;
     const peakPill = $('#heatmap-peak-pill');
     if (peakPill) {
-      peakPill.textContent = `✦ 高峰时段: ${ins.peakHourLabel || '暂无'}`;
+      peakPill.innerHTML = `${iconSvg('sparkles', 'ui-icon-xs')}<span>高峰时段: ${esc(ins.peakHourLabel || '暂无')}</span>`;
     }
 
     const metric = state.heatmapMetric;
@@ -586,9 +722,11 @@
           dailyHtml += '<div></div>';
         } else {
           const val = Number(cell[metric] || 0);
-          const lvl = val <= 0 ? 0 : Math.min(4, Math.ceil((val / maxDaily) * 4));
+          const ratio = val <= 0 ? 0 : Math.min(1, val / maxDaily);
+          const lvl = val <= 0 ? 0 : Math.min(4, Math.ceil(ratio * 4));
+          const pct = val <= 0 ? 0 : Math.round(14 + Math.pow(ratio, 0.72) * 86);
           const tip = `${cell.date} (周${dayNames[cell.weekday]})<br>请求: ${fmtInt(cell.requests)} 次<br>Token: ${fmtInt(cell.tokens)}<br>参考费用: ${fmtMoney(cell.costUsd, snap)}`;
-          dailyHtml += `<div class="heat-cell" data-level="${lvl}" data-tip="${esc(tip)}"></div>`;
+          dailyHtml += `<div class="heat-cell" data-level="${lvl}"${val > 0 ? ` data-active="1" style="--heat-pct:${pct}%"` : ''} data-tip="${esc(tip)}"></div>`;
         }
       }
     }
@@ -621,9 +759,11 @@
       for (let h = 0; h < 24; h += 1) {
         const cell = matrix[w]?.[h] || { requests: 0, tokens: 0, costUsd: 0 };
         const val = Number(cell[metric] || 0);
-        const lvl = val <= 0 ? 0 : Math.min(4, Math.ceil((val / maxCell) * 4));
+        const ratio = val <= 0 ? 0 : Math.min(1, val / maxCell);
+        const lvl = val <= 0 ? 0 : Math.min(4, Math.ceil(ratio * 4));
+        const pct = val <= 0 ? 0 : Math.round(14 + Math.pow(ratio, 0.72) * 86);
         const tip = `周${dayNames[w]} ${String(h).padStart(2, '0')}:00-${String(h).padStart(2, '0')}:59<br>请求: ${fmtInt(cell.requests)} 次<br>Token: ${fmtInt(cell.tokens)}<br>参考费用: ${fmtMoney(cell.costUsd, snap)}`;
-        mHtml += `<div class="heat-cell" data-level="${lvl}" data-tip="${esc(tip)}"></div>`;
+        mHtml += `<div class="heat-cell" data-level="${lvl}"${val > 0 ? ` data-active="1" style="--heat-pct:${pct}%"` : ''} data-tip="${esc(tip)}"></div>`;
       }
     }
     mHtml += '</div>';
@@ -684,6 +824,9 @@
   function renderSnapshot(snap) {
     state.snapshot = snap;
     if (!state.currency) state.currency = snap.config.currency;
+    if (!state.themeColor && snap.config?.themeColor) {
+      applyThemeColor(snap.config.themeColor);
+    }
     if (!state.conversationId && snap.meta.activeConversationId) {
       state.conversationId = snap.meta.activeConversationId;
     }
@@ -724,6 +867,7 @@
     }
 
     renderDailyTrendChart($('#overview-trend-chart'), snap.dailyTrend, snap);
+    renderOverviewHeatmap(snap);
     renderQuotaBars($('#overview-quota-bars'), snap.quota, snap);
     renderOverviewModels($('#overview-models-table'), snap.models, snap);
     renderMonitorTab(snap);
@@ -736,6 +880,8 @@
     $$('#scope-group button').forEach((b) => b.classList.toggle('active', b.dataset.scope === state.scope));
     $$('#range-group button').forEach((b) => b.classList.toggle('active', b.dataset.range === state.range));
     $$('#heatmap-metric-group button').forEach((b) => b.classList.toggle('active', b.dataset.metric === state.heatmapMetric));
+    const overviewMetricSel = $('#overview-heatmap-metric');
+    if (overviewMetricSel) overviewMetricSel.value = state.heatmapMetric;
     const curCode = state.currency || state.snapshot?.config?.currency || 'USD';
     $('#currency-btn').textContent = curCode === 'CNY' ? '人民币 (¥)' : '美元 ($)';
     $('#poll-btn').textContent = state.polling ? '暂停' : '恢复';
@@ -839,15 +985,15 @@
       if (data.lastError) {
         banner.hidden = false;
         banner.classList.add('error');
-        banner.innerHTML = `❌ <strong>免 TUN 操作失败：</strong>${esc(data.lastError)}`;
+        banner.innerHTML = `${iconSvg('x-circle', 'ui-icon status-icon-bad')}<div><strong>免 TUN 操作失败：</strong>${esc(data.lastError)}</div>`;
       } else if (data.restartRequired) {
         banner.hidden = false;
         banner.classList.remove('error');
-        banner.innerHTML = `⚠️ <strong>已写入用户级环境变量（含 <code>HTTPS_PROXY=${esc(data.proxyUrl)}</code>），但当前 Antigravity 进程启动于设置之前。</strong><br>请<strong>完全退出 Antigravity（包括右下角系统托盘图标）后重新打开</strong>；否则 Electron 单实例机制会复用旧进程环境，导致代理不生效。`;
+        banner.innerHTML = `${iconSvg('alert-triangle', 'ui-icon status-icon-warn')}<div><strong>已写入用户级环境变量（含 <code>HTTPS_PROXY=${esc(data.proxyUrl)}</code>），但当前 Antigravity 进程启动于设置之前。</strong><br>请<strong>完全退出 Antigravity（包括右下角系统托盘图标）后重新打开</strong>；否则 Electron 单实例机制会复用旧进程环境，导致代理不生效。</div>`;
       } else if (data.enabled && data.checks?.userEnvPersisted && !data.checks.userEnvPersisted.ok) {
         banner.hidden = false;
         banner.classList.remove('error');
-        banner.innerHTML = `⚠️ <strong>用户级环境变量写入不完整：</strong>${esc(data.checks.userEnvPersisted.detail)}。请点击上方「重新写入环境变量」完成落盘。`;
+        banner.innerHTML = `${iconSvg('alert-triangle', 'ui-icon status-icon-warn')}<div><strong>用户级环境变量写入不完整：</strong>${esc(data.checks.userEnvPersisted.detail)}。请点击上方「重新写入环境变量」完成落盘。</div>`;
       } else {
         banner.classList.remove('error');
         banner.hidden = true;
@@ -856,17 +1002,19 @@
     }
 
     const badgeMap = {
-      ready: '✅ 免 TUN 代理环境已就绪',
-      partial: '⚠️ 部分就绪（请确认启动器环境变量与 NO_PROXY）',
-      idle: 'ℹ️ 尚未启用本地代理或未继承环境变量',
+      ready: { icon: 'check-circle', cls: 'status-icon-good', text: '免 TUN 代理环境已就绪' },
+      partial: { icon: 'alert-triangle', cls: 'status-icon-warn', text: '部分就绪（请确认启动器环境变量与 NO_PROXY）' },
+      idle: { icon: 'info', cls: '', text: '尚未启用本地代理或未继承环境变量' },
     };
-    $('#proxy-overall-badge').textContent = badgeMap[data.overallStatus] || data.overallStatus;
+    const badgeInfo = badgeMap[data.overallStatus] || { icon: 'info', cls: '', text: data.overallStatus || '检测中' };
+    $('#proxy-overall-badge').innerHTML = `${iconSvg(badgeInfo.icon, `ui-icon-xs ${badgeInfo.cls}`)}<span>${esc(badgeInfo.text)}</span>`;
 
     const checks = Object.values(data.checks || {});
     $('#proxy-checks-grid').innerHTML = checks.map((c) => `
       <div class="check-item ${c.ok ? 'ok' : 'warn'}">
         <div class="quota-row-top">
-          <strong>${c.ok ? '✅' : '⚠️'} ${esc(c.label)}</strong>
+          ${iconSvg(c.ok ? 'check-circle' : 'alert-triangle', `ui-icon-xs ${c.ok ? 'status-icon-good' : 'status-icon-warn'}`)}
+          <strong>${esc(c.label)}</strong>
         </div>
         <div class="hint">${esc(c.detail)}</div>
       </div>
@@ -875,7 +1023,7 @@
     const ports = data.detectedPorts || [];
     $('#proxy-detected-ports').innerHTML = ports.length
       ? ports.map((p) => `
-          <button type="button" class="btn-chip proxy-port-pill" data-scheme="${esc(p.scheme)}" data-port="${p.port}">
+          <button type="button" class="ui-btn proxy-port-pill" data-scheme="${esc(p.scheme)}" data-port="${p.port}">
             填入 127.0.0.1:${p.port} · ${esc(p.label)} (${p.latencyMs}ms)
           </button>
         `).join('')
@@ -956,8 +1104,20 @@
       btn.addEventListener('click', () => {
         state.heatmapMetric = btn.dataset.metric;
         syncControls();
-        if (state.snapshot) renderHeatmaps(state.snapshot);
+        if (state.snapshot) {
+          renderOverviewHeatmap(state.snapshot);
+          renderHeatmaps(state.snapshot);
+        }
       });
+    });
+
+    on('#overview-heatmap-metric', 'change', (ev) => {
+      state.heatmapMetric = ev.target.value || 'requests';
+      syncControls();
+      if (state.snapshot) {
+        renderOverviewHeatmap(state.snapshot);
+        renderHeatmaps(state.snapshot);
+      }
     });
 
     on('#call-search', 'input', (ev) => {
@@ -1075,7 +1235,7 @@
           if (banner) {
             banner.hidden = false;
             banner.classList.add('error');
-            banner.innerHTML = `❌ <strong>免 TUN 操作失败：</strong>${esc(res.message || '环境变量写入失败')}`;
+            banner.innerHTML = `${iconSvg('x-circle', 'ui-icon status-icon-bad')}<div><strong>免 TUN 操作失败：</strong>${esc(res.message || '环境变量写入失败')}</div>`;
           }
         }
         await fetchProxyStatus(true, true);
@@ -1155,12 +1315,16 @@
         if (!pollResp.ok) break;
         res = await pollResp.json();
       }
+      const testResultEl = $('#proxy-test-result');
+      testResultEl.style.display = 'flex';
+      testResultEl.style.alignItems = 'center';
+      testResultEl.style.gap = '6px';
       if (res.ok && res.tunnelOk === true) {
-        $('#proxy-test-result').textContent = `✅ TCP ${res.latencyMs}ms · Google API CONNECT 隧道 200 OK (${res.target})`;
+        testResultEl.innerHTML = `${iconSvg('check-circle', 'ui-icon-xs status-icon-good')}<span>TCP ${res.latencyMs}ms · Google API CONNECT 隧道 200 OK (${esc(res.target)})</span>`;
       } else if (res.ok) {
-        $('#proxy-test-result').textContent = `✅ ${res.tunnelStatus || `${res.proxyUrl} 可达`} (${res.latencyMs}ms)`;
+        testResultEl.innerHTML = `${iconSvg('check-circle', 'ui-icon-xs status-icon-good')}<span>${esc(res.tunnelStatus || `${res.proxyUrl} 可达`)} (${res.latencyMs}ms)</span>`;
       } else {
-        $('#proxy-test-result').textContent = `❌ 连接失败：${res.proxyUrl} (${res.error || '不可达'})`;
+        testResultEl.innerHTML = `${iconSvg('x-circle', 'ui-icon-xs status-icon-bad')}<span>连接失败：${esc(res.proxyUrl)} (${esc(res.error || '不可达')})</span>`;
       }
     });
 
@@ -1211,6 +1375,24 @@
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
+    });
+
+    $$('#accent-picker .accent-dot').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const color = btn.dataset.accent || '#635bff';
+        applyThemeColor(color);
+        void persistThemeColor(color);
+      });
+    });
+
+    on('#accent-color-input', 'input', (ev) => {
+      applyThemeColor(ev.target.value);
+    });
+
+    on('#accent-color-input', 'change', (ev) => {
+      const color = ev.target.value;
+      applyThemeColor(color);
+      void persistThemeColor(color);
     });
   }
 

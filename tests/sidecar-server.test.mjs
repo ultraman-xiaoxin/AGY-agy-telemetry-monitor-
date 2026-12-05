@@ -76,6 +76,10 @@ test('sidecar HTTP server v2 serves UI, /preload.js, ETag telemetry, processes, 
     assert.match(html, /<script src="\/app\.js"><\/script>/);
     assert.match(html, /<meta name="color-scheme" content="light dark"/);
     assert.match(html, /bento-shell/);
+    assert.match(html, /overview-heatmap-wrap/);
+    assert.match(html, /accent-picker/);
+    assert.match(html, /accent-color-input/);
+    assert.match(html, /stroke-width="1\.5"/);
     assert.match(html, /proxy-master-toggle/);
     assert.match(html, /proxy-reapply-btn/);
     assert.match(html, /proxy-restart-banner/);
@@ -85,15 +89,25 @@ test('sidecar HTTP server v2 serves UI, /preload.js, ETag telemetry, processes, 
     assert.doesNotMatch(html, /save-price-btn/);
 
     const css = await (await fetch(`${base}/styles.css`)).text();
-    assert.match(css, /#22c55e/);
-    assert.match(css, /#39d353/);
-    assert.match(css, /\.apple-switch/);
+    assert.match(css, /#f6f7f9/i);
+    assert.match(css, /#ffffff/i);
+    assert.match(css, /#eaecef/i);
+    assert.match(css, /#635bff/i);
+    assert.match(css, /#ecebfe/i);
+    assert.match(css, /#f2f4f7/i);
+    assert.match(css, /dashed/);
+    assert.match(css, /rgba\(16,\s*24,\s*40,\s*0\.03\)/);
+    assert.match(css, /in oklab/);
+    assert.match(css, /\.ui-switch/);
     assert.match(css, /@container/);
     assert.match(css, /@starting-style/);
 
-    const js = await (await fetch(`${base}/app\.js`)).text();
+    const js = await (await fetch(`${base}/app.js`)).text();
     assert.match(js, /startViewTransition/);
     assert.match(js, /renderBlockMeter/);
+    assert.match(js, /renderOverviewHeatmap/);
+    assert.match(js, /applyThemeColor/);
+    assert.match(js, /--heat-pct/);
 
     // Verify all registered route handlers are strictly synchronous (sidecar_sdk compatibility)
     for (const r of app.routes) {
@@ -129,6 +143,7 @@ test('sidecar HTTP server v2 serves UI, /preload.js, ETag telemetry, processes, 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         currency: 'CNY',
+        themeColor: '#10b981',
         modelPricingOverrides: {
           'gemini-4-pro': { inputPer1M: 999, cacheReadPer1M: 88, outputPer1M: 9999 },
         },
@@ -136,6 +151,7 @@ test('sidecar HTTP server v2 serves UI, /preload.js, ETag telemetry, processes, 
     })).json();
     assert.equal(postCfg.ok, true);
     assert.equal(postCfg.config.currency, 'CNY');
+    assert.equal(postCfg.config.themeColor, '#10b981');
     assert.equal('modelPricingOverrides' in postCfg.config, false);
 
     const proxyStatus = await (await fetch(`${base}/api/proxy/status`)).json();

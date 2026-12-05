@@ -9,7 +9,7 @@
 | 项目属性 | 当前值 |
 | :--- | :--- |
 | **项目名称** | `agy-telemetry-monitor`（展示名：**AGY 监测面板**） |
-| **当前版本** | `v2.4.0` |
+| **当前版本** | `v2.6.0` |
 | **源码仓库路径** | `E:\agy-telemetry-monitor\`（独立项目） |
 | **全局安装路径** | `C:\Users\27805\.gemini\config\plugins\agy-telemetry-monitor\` |
 | **技术栈** | Node.js >= 20 原生 ESM、零外部 npm 依赖、原生 HTML/CSS/SVG/JS（IIFE） |
@@ -41,6 +41,14 @@
 - **v2.4.0（现代极简 Bento UI 重构 + 丝滑视图过渡动效）**：
   - 依据 Modern Web Guidance 最佳实践全面重构 `index.html`、`styles.css`、`app.js` 为极简 Bento 工作台风格：基于 `@container` 在宽屏左侧导航栏与窄 Sidecar 顶部胶囊间自适应切换；新增 4 列发丝分割一体化 KPI Bento 条、分段微块进度条（`.block-meter`）、极简双行列表及高亮高峰胶囊。
   - 引入 View Transitions API（`startViewTransition` + 焦点路由）、`@starting-style` + `transition-behavior: allow-discrete` 入场退场动效、合成器级柱状图/微块交错动效、`color-scheme: light dark` 与 `prefers-reduced-motion` 完整支持，同时保留原生 AGY 主题自动跟随与翡翠绿热力图。
+- **v2.5.0（Notion / Things 3 纸质极简风格重构 + 紫色渐变热力图）**：
+  - 按 Notion / Things 3 纸质极简风格重构工作台：纯净 `#FFFFFF` 搭配 `#F7F7F5` 暖纸底色、零阴影（`box-shadow: none`）、`border-zinc-200/70`（`rgba(228, 228, 231, 0.7)`）发丝分割线、衬线页面标题搭配无衬线正文与 `tabular-nums` 等宽数字对比；黑白灰极简配色下仅对核心状态（免 TUN 就绪、告警、进行中）点缀低饱和度色彩。
+  - 在遵循 AGY Sidecar 零依赖与禁 `type="module"` 沙盒规范的前提下，原生复现 Tailwind Zinc / shadcn/ui 控件（扁平 `.ui-switch`、骨架屏）并全量替换 Emoji 为 1.5px 描边 Lucide SVG 图标。
+  - 84 天日历与 7×24 时段矩阵升级为基于 `in oklab` + `--heat-pct` 连续强度计算的**紫色渐变热力图**（配渐变图例条与浅/深色自动适配）。
+- **v2.6.0（Crisp Light Bento 工作台与分段微块可视化重构）**：
+  - 按 `Crisp Light Bento & Segmented Data Aesthetic` 与 MailPulse 参考布局重构：`#F6F7F9` 浅灰画布、`#FFFFFF` 统一 Bento 主画板（`border-[#EAECEF]`、`0 1px 2px rgba(16,24,40,0.03)`）、`10px` 纵向间距、全面消除边框卡片嵌套（改用 `1px dashed #E5E7EB` 分割线与 `#F2F4F7` 柔和内嵌洞察条）。
+  - KPI 卡片采用 `22×22px` 语义彩色图标方格（`#F59E0B`、`#3B82F6`、`#635BFF`、`#10B981`）+ 柔和趋势胶囊 + 虚线页脚；所有线性进度条统一替换为 `#635BFF` / `#ECEBFE` 离散微块分段条（`renderBlockMeter`）；总览内置 `7×2h` 靛紫渐变活跃时段矩阵、漏斗速率与内嵌分段模型占比列表。
+  - 新增**自定义主题色切换器**（6 个快捷色点 + 原生取色器 `#accent-color-input`），支持侧边栏一键切换强调色与动态衍生热力图/微块光谱（通过 `in oklab`），并持久化至 `${PLUGIN_DATA}/config.json`（`themeColor`）。
 
 ---
 
@@ -67,7 +75,7 @@
 ```text
 E:\agy-telemetry-monitor\
 ├── .gitignore                        # 忽略 .data/, dist/, node_modules/, *.log, *.zip
-├── package.json                      # v2.4.0, npm scripts (test / preview / smoke / package)
+├── package.json                      # v2.6.0, npm scripts (test / preview / smoke / package)
 ├── plugin.json                       # AGY 官方插件清单（仅允许白名单顶级字段）
 ├── mcp_config.json                   # 注册 stdio MCP 服务 (agy-telemetry-monitor)
 ├── hooks.json                        # 被动生命周期 Hook 采集配置（无 PreToolUse）
@@ -89,8 +97,8 @@ E:\agy-telemetry-monitor\
 │   ├── sidecar.json                  # AUX_PANE Web UI 声明（标题：监测面板）
 │   ├── main.mjs                      # SidecarApp + Standalone HTTP 适配器（14 个同步路由）
 │   ├── index.html                    # 面板骨架（含 /preload.js 与经典 app.js）
-│   ├── styles.css                    # 现代极简 Bento 风格 + @container + View Transitions + 宿主主题同步 + 翡翠绿热力图
-│   └── app.js                        # IIFE 前端控制器、分段块进度条、SVG 图表、一键免 TUN 开关逻辑
+│   ├── styles.css                    # Crisp Light Bento (#F6F7F9/#FFFFFF) + 零嵌套虚线分隔 + #635BFF 微块与紫调热力图
+│   └── app.js                        # IIFE 前端控制器、7×2h 总览热力图、离散微块进度条、SVG 图表与免 TUN 逻辑
 ├── skills\telemetry-monitor\SKILL.md # 对话触发 Skill 指引
 ├── docs\
 │   ├── ARCHITECTURE.md               # 系统架构与主题同步设计
@@ -151,7 +159,7 @@ E:\agy-telemetry-monitor\
    npm test          # 23/23 用例应全部通过
    npm run smoke     # 只读扫描本机 transcript 与进程
    npm run preview   # 本地浏览器预览 http://127.0.0.1:4189/
-   npm run package   # 生成 dist\agy-telemetry-monitor-v2.4.0.zip 及 SHA-256 校验值
+   npm run package   # 生成 dist\agy-telemetry-monitor-v2.6.0.zip 及 SHA-256 校验值
    ```
 2. **同步到 AGY 全局插件并重载**：
    ```powershell
@@ -168,5 +176,4 @@ E:\agy-telemetry-monitor\
 
 - 支持导出周期性消耗周报/月报（可结合 AGY `/schedule` 定时生成 Markdown 摘要）。
 - 随各家模型官网定价变更，定期只读更新 `core/pricing.mjs` 中的 `OFFICIAL_MODEL_PRICING` 与 `DEFAULT_MODEL_CATALOG`。
-- 补充 macOS/Linux 下的系统代理环境探测与启动器端到端验证测试。
-- 针对 macOS / Linux 补充图形化终端快捷启动方式与自动化测试覆盖。
+- 补充 macOS/Linux 下的系统代理环境探测、图形化终端快捷启动与自动化测试覆盖。

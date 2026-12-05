@@ -67,17 +67,22 @@ test('loadConfig and saveConfig ignore legacy custom pricing overrides and enfor
 
     const saved = saveConfig(dir, {
       currency: 'CNY',
+      themeColor: '#10B981',
       modelPricingOverrides: {
         'gemini-4-hydrogen': { inputPer1M: 777, cacheReadPer1M: 77, outputPer1M: 7777 },
       },
       proxyAssistant: { enabled: true, port: 7897 },
     });
     assert.equal(saved.currency, 'CNY');
+    assert.equal(saved.themeColor, '#10b981');
     assert.equal('modelPricingOverrides' in saved, false);
     assert.equal(saved.proxyAssistant.port, 7897);
 
+    const invalidColorSaved = saveConfig(dir, { themeColor: 'javascript:alert(1)' });
+    assert.equal(invalidColorSaved.themeColor, '#10b981');
+
     const reloaded = loadConfig(dir);
-    assert.deepEqual(reloaded, saved);
+    assert.deepEqual(reloaded, invalidColorSaved);
     assert.equal(matchModelSpec('gemini-4-hydrogen-high', reloaded).inputPer1M, 1.5);
   } finally {
     rmSync(dir, { recursive: true, force: true });
