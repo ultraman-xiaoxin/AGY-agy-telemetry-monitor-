@@ -57,7 +57,7 @@
 3. **Sidecar 所有路由必须 100% 同步**：AGY 内置 `sidecar_sdk` 同步调用 `app.page` / `app.api` 回调并直接序列化返回值。**严禁**将任何路由处理器写成 `async` 或返回 `Promise`；耗时探测（OS 进程、端口扫描、连通性测试、用户环境变量写入）必须通过后台异步任务 + 内存缓存 / `jobId` 轮询完成，并已由 [sidecar-server.test.mjs](../tests/sidecar-server.test.mjs) 回归锁死。
 4. **前端脚本禁止使用 `type="module"`**：AGY 侧边栏沙盒 iframe 会拦截 ES Module 脚本加载，[index.html](../sidecars/telemetry_panel/index.html) 必须保持 `<script src="/app.js"></script>`，[app.js](../sidecars/telemetry_panel/app.js) 必须保持 IIFE `(() => { 'use strict'; ... })();`；端内请求必须通过 `window.sidecar?.fetch` 代理以携带鉴权。
 5. **Windows 进程采集禁用 `tasklist`**：`tasklist` 在受限环境易因 WMI 卡死，[process-monitor.mjs](../core/process-monitor.mjs) 使用 `powershell.exe -NoProfile -NonInteractive -Command "Get-Process ..."`（2s 超时 + 单对象数组兼容 + 允许列表过滤）。
-6. **`NO_PROXY` 强制回环保护**：[proxy-assistant.mjs](../core/proxy-assistant.mjs) 中 `normalizeBypassList()` 强制在 `NO_PROXY` 保留 `localhost,127.0.0.1,::1`，防止代理阻断 AGY 本地 `LanguageServerService` 与 Sidecar RPC。
+6. **`NO_PROXY` 强制回环保护**：[proxy-assistant.mjs](../core/proxy-assistant.mjs) 中 `normalizeBypassList()` 强制在 `NO_PROXY` 保留 `localhost,127.0.0.1,::1`，`formatElectronBypassList()` 同步生成 Chromium/Electron 兼容的 `*.local;<local>` 格式，防止代理阻断 AGY 本地 `LanguageServerService` 与 Sidecar RPC。
 7. **Windows 全局覆盖安装不删根目录**：AGY 运行时会锁定 `sidecars\telemetry_panel` 目录句柄，[install-global.ps1](../scripts/install-global.ps1) 采用逐文件原地覆盖同步，避免 `Remove-Item -Recurse` 报错。
 
 ---
@@ -66,21 +66,21 @@
 
 ```text
 E:\agy-telemetry-monitor\
-├── .gitignore                        # 忽略 .data/, node_modules/, *.log
-├── package.json                      # v2.2.0, npm scripts (test / preview / smoke)
+├── .gitignore                        # 忽略 .data/, dist/, node_modules/, *.log, *.zip
+├── package.json                      # v2.4.0, npm scripts (test / preview / smoke / package)
 ├── plugin.json                       # AGY 官方插件清单（仅允许白名单顶级字段）
 ├── mcp_config.json                   # 注册 stdio MCP 服务 (agy-telemetry-monitor)
 ├── hooks.json                        # 被动生命周期 Hook 采集配置（无 PreToolUse）
-├── README.md                         # 项目使用说明
+├── README.md                         # 项目使用说明与零封号风险合规声明
 ├── assets\logo.svg                   # 128x128 SVG 图标
 ├── core\
 │   ├── paths.mjs                     # 定位 <appData>/brain/ 与 ${PLUGIN_DATA}
 │   ├── transcript-parser.mjs         # (mtimeMs, size) 增量缓存解析 transcript.jsonl
-│   ├── pricing.mjs                   # 模型参考单价、费用计算、config.json 原子读写
+│   ├── pricing.mjs                   # 只读官方 API 定价表 (OFFICIAL_MODEL_PRICING)、费用计算与原子配置读写
 │   ├── hooks-store.mjs               # ${PLUGIN_DATA}/hooks_events.jsonl 追加与 5MiB 轮转
 │   ├── conversation-enricher.mjs     # 可选只读 ConversationService/ListConversations (1.5s 超时)
 │   ├── process-monitor.mjs           # 允许列表本地进程采样 + 脱敏代理环境变量诊断
-│   ├── proxy-assistant.mjs           # 合规免 TUN 检测、端口探测、脚本生成与用户环境变量开关
+│   ├── proxy-assistant.mjs           # 合规免 TUN 检测、TCP/CONNECT 隧道探测、-EncodedCommand 写入回读与脚本生成
 │   └── aggregator.mjs                # 同步 buildTelemetrySnapshotSync & 异步包装器
 ├── hooks\collector.mjs               # <30ms 被动 Hook 采集脚本
 ├── mcp\server.mjs                    # 零依赖 JSON-RPC 2.0 MCP 服务端（6 个只读工具）
@@ -89,8 +89,8 @@ E:\agy-telemetry-monitor\
 │   ├── sidecar.json                  # AUX_PANE Web UI 声明（标题：监测面板）
 │   ├── main.mjs                      # SidecarApp + Standalone HTTP 适配器（14 个同步路由）
 │   ├── index.html                    # 面板骨架（含 /preload.js 与经典 app.js）
-│   ├── styles.css                    # Apple HIG 风格 + 宿主主题同步 + 翡翠绿热力图
-│   └── app.js                        # IIFE 前端控制器、SVG 图表、一键免 TUN 开关逻辑
+│   ├── styles.css                    # 现代极简 Bento 风格 + @container + View Transitions + 宿主主题同步 + 翡翠绿热力图
+│   └── app.js                        # IIFE 前端控制器、分段块进度条、SVG 图表、一键免 TUN 开关逻辑
 ├── skills\telemetry-monitor\SKILL.md # 对话触发 Skill 指引
 ├── docs\
 │   ├── ARCHITECTURE.md               # 系统架构与主题同步设计
@@ -101,8 +101,10 @@ E:\agy-telemetry-monitor\
 │   ├── install-global.ps1            # Windows 原地增量同步到 ~/.gemini/config/plugins/
 │   ├── install-global.sh             # macOS/Linux 全局安装脚本
 │   ├── dev-preview.mjs               # 本地独立预览服务器 (127.0.0.1:4189)
-│   └── smoke-check.mjs               # 真实本地日志与进程只读冒烟检查
-└── tests\                            # node --test 自动化测试（8 文件 / 20 用例）
+│   ├── smoke-check.mjs               # 真实本地日志与进程只读冒烟检查
+│   └── package-release.mjs           # 构建零依赖纯净 zip 发布包到 dist/ 并计算 SHA-256
+├── dist\                             # npm run package 生成的发行版压缩包（已在 .gitignore 中忽略）
+└── tests\                            # node --test 自动化测试（8 文件 / 23 用例）
 ```
 
 ---
@@ -117,10 +119,10 @@ E:\agy-telemetry-monitor\
 | `GET /api/telemetry` | 返回聚合快照（支持 `conversationId`、`scope`、`range`、`etag` 增量校验） |
 | `GET /api/processes` | 返回最新缓存的本地进程与代理环境变量快照 |
 | `GET /api/export` | 导出带 UTF-8 BOM 的中文表头 CSV 或完整 JSON（`?format=csv\|json`） |
-| `GET /api/config` & `POST /api/config` | 读写 `${PLUGIN_DATA}/config.json` |
-| `GET /api/proxy/status` | 返回系统代理、探测端口、5 项体检、开关状态及 5 套脚本 |
-| `POST /api/proxy/test` & `GET /api/proxy/test` | 启动代理 TCP 延迟探测任务并轮询结果（`testId`） |
-| `POST /api/proxy/toggle` & `GET /api/proxy/toggle` | 一键开启/关闭用户级代理环境变量并轮询结果（`jobId`） |
+| `GET /api/config` & `POST /api/config` | 读写 `${PLUGIN_DATA}/config.json`（用于币种、汇率、代理参数持久化；忽略自定义单价覆盖） |
+| `GET /api/proxy/status` | 返回系统代理、探测端口、`userEnv` 注册表核验、5 项体检、`restartRequired`/`lastError` 及 5 套脚本 |
+| `POST /api/proxy/test` & `GET /api/proxy/test` | 启动代理 TCP 延迟与 `HTTP CONNECT` 隧道连通性探测（`verifyTunnel: true`）并轮询结果（`testId`） |
+| `POST /api/proxy/toggle` & `GET /api/proxy/toggle` | 通过 UTF-16LE `-EncodedCommand` 写入/清理 `HKCU:\Environment` 并回读核验，成功后再持久化开关，失败自动回滚并轮询结果（`jobId`） |
 | `POST /api/proxy/launch` | 通过外部合规脚本拉起代理模式 Antigravity |
 | `GET /api/proxy/download` | 白名单校验下载启动器脚本 |
 
@@ -130,12 +132,12 @@ E:\agy-telemetry-monitor\
 - `agy_telemetry_calls`：实时 AI 调用流与进行中 Hook 状态
 - `agy_telemetry_processes`：允许列表本地进程资源与脱敏代理环境变量
 - `agy_telemetry_heatmap`：84 天热力图、7×24 矩阵与高峰洞察
-- `agy_telemetry_cost`：按模型汇总参考估算费用
-- `agy_telemetry_proxy_assistant`：合规免 TUN 代理诊断、端口探测与启动命令
+- `agy_telemetry_cost`：按模型汇总只读官方 API 参考估算费用
+- `agy_telemetry_proxy_assistant`：合规免 TUN 代理诊断、端口/隧道探测与启动命令
 
 ### 5.3 插件持久化数据目录（`${PLUGIN_DATA}`）
 
-- `config.json`：币种、汇率、配额阈值、模型单价覆盖、`proxyAssistant` 配置与开关状态
+- `config.json`：币种、汇率、`proxyAssistant` 配置与开关状态（模型单价统一取自只读 `OFFICIAL_MODEL_PRICING`，不持久化单价覆盖）
 - `hooks_events.jsonl`：被动生命周期事件日志（> 5 MiB 自动保留最近 2000 行）
 - `proxy-launchers/`：生成的 5 套免 TUN 启动/环境变量脚本
 
@@ -143,24 +145,28 @@ E:\agy-telemetry-monitor\
 
 ## 6. 日常开发、验证与交接注意事项
 
-1. **运行测试与检查**：
+1. **运行测试、检查与打包**：
    ```powershell
    cd E:\agy-telemetry-monitor
-   npm test          # 20/20 用例应全部通过
+   npm test          # 23/23 用例应全部通过
    npm run smoke     # 只读扫描本机 transcript 与进程
    npm run preview   # 本地浏览器预览 http://127.0.0.1:4189/
+   npm run package   # 生成 dist\agy-telemetry-monitor-v2.4.0.zip 及 SHA-256 校验值
    ```
 2. **同步到 AGY 全局插件并重载**：
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File "E:\agy-telemetry-monitor\scripts\install-global.ps1"
    ```
    若修改了 `sidecars/telemetry_panel/main.mjs` 或 `core/*.mjs`，需在 AGY 插件管理页将 **「AGY 监测面板」** 关闭再打开一次（或重启 AGY）以重新拉起后端进程；仅修改前端 HTML/CSS/JS 时重新打开侧边栏面板即可。
-3. **已知遗留清理项**：原工作区路径 `e:\软件工程课程设计\agy-telemetry-monitor` 下所有文件已清空，仅余空文件夹因当前 AGY 进程的工作目录句柄占用尚未删除，重启 AGY 后可安全删除。
+3. **Git 仓库与远端同步**：
+   - 本地独立 Git 仓库位于 `E:\agy-telemetry-monitor`，远端 `origin` 指向 `https://github.com/ultraman-xiaoxin/AGY-agy-telemetry-monitor-.git`（默认分支 `main`）。
+4. **已知遗留清理项**：原工作区路径 `e:\软件工程课程设计\agy-telemetry-monitor` 下所有文件已清空，仅余空文件夹因当前 AGY 进程的工作目录句柄占用尚未删除，重启 AGY 后可安全删除。
 
 ---
 
 ## 7. 后续可扩展方向
 
 - 支持导出周期性消耗周报/月报（可结合 AGY `/schedule` 定时生成 Markdown 摘要）。
-- 在「费用与配额配置」中增加一键“恢复默认模型单价”按钮（后端 `saveConfig` 已支持传入 `null` 删除覆盖项）。
+- 随各家模型官网定价变更，定期只读更新 `core/pricing.mjs` 中的 `OFFICIAL_MODEL_PRICING` 与 `DEFAULT_MODEL_CATALOG`。
+- 补充 macOS/Linux 下的系统代理环境探测与启动器端到端验证测试。
 - 针对 macOS / Linux 补充图形化终端快捷启动方式与自动化测试覆盖。
