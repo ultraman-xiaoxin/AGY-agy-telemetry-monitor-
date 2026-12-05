@@ -250,6 +250,7 @@
 }
 
 body {
+  container: shell / inline-size;
   margin: 0;
   background: var(--bg-canvas);
   color: var(--ink-primary);
@@ -291,7 +292,6 @@ svg {
 
 /* ---------- Crisp Light Bento Shell (@container) ---------- */
 .bento-shell {
-  container: shell / inline-size;
   max-inline-size: 1440px;
   min-block-size: 100dvb;
   margin-inline: auto;
@@ -466,9 +466,10 @@ svg {
 }
 
 .theme-mode-seg button {
-  padding: 3px 4px;
-  font-size: 0.6875rem;
+  padding: 3px 2px;
+  font-size: 0.65rem;
   text-align: center;
+  white-space: nowrap;
 }
 
 .accent-picker {
@@ -986,7 +987,6 @@ svg {
 }
 
 .kpi-strip {
-  container: kpi-strip / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1px;
@@ -994,13 +994,13 @@ svg {
   border-block-end: 1px solid var(--border-card);
 }
 
-@container kpi-strip (inline-size >= 460px) {
+@container stage (inline-size >= 460px) {
   .kpi-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@container kpi-strip (inline-size >= 820px) {
+@container stage (inline-size >= 820px) {
   .kpi-strip {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
