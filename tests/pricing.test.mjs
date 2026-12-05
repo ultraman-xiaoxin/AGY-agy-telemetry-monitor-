@@ -62,11 +62,13 @@ test('loadConfig and saveConfig ignore legacy custom pricing overrides and enfor
 
     const initial = loadConfig(dir);
     assert.equal(initial.currency, 'USD');
+    assert.equal(initial.themeMode, 'auto');
     assert.equal('modelPricingOverrides' in initial, false);
     assert.equal(matchModelSpec('gemini-4-neon-high', initial).inputPer1M, 3.0);
 
     const saved = saveConfig(dir, {
       currency: 'CNY',
+      themeMode: 'paper',
       themeColor: '#10B981',
       modelPricingOverrides: {
         'gemini-4-hydrogen': { inputPer1M: 777, cacheReadPer1M: 77, outputPer1M: 7777 },
@@ -74,15 +76,17 @@ test('loadConfig and saveConfig ignore legacy custom pricing overrides and enfor
       proxyAssistant: { enabled: true, port: 7897 },
     });
     assert.equal(saved.currency, 'CNY');
+    assert.equal(saved.themeMode, 'paper');
     assert.equal(saved.themeColor, '#10b981');
     assert.equal('modelPricingOverrides' in saved, false);
     assert.equal(saved.proxyAssistant.port, 7897);
 
-    const invalidColorSaved = saveConfig(dir, { themeColor: 'javascript:alert(1)' });
-    assert.equal(invalidColorSaved.themeColor, '#10b981');
+    const invalidSaved = saveConfig(dir, { themeMode: 'neon-hack', themeColor: 'javascript:alert(1)' });
+    assert.equal(invalidSaved.themeMode, 'paper');
+    assert.equal(invalidSaved.themeColor, '#10b981');
 
     const reloaded = loadConfig(dir);
-    assert.deepEqual(reloaded, invalidColorSaved);
+    assert.deepEqual(reloaded, invalidSaved);
     assert.equal(matchModelSpec('gemini-4-hydrogen-high', reloaded).inputPer1M, 1.5);
   } finally {
     rmSync(dir, { recursive: true, force: true });

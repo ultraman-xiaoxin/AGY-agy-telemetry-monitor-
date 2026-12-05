@@ -48,7 +48,7 @@
 - **v2.6.0（Crisp Light Bento 工作台与分段微块可视化重构）**：
   - 按 `Crisp Light Bento & Segmented Data Aesthetic` 与 MailPulse 参考布局重构：`#F6F7F9` 浅灰画布、`#FFFFFF` 统一 Bento 主画板（`border-[#EAECEF]`、`0 1px 2px rgba(16,24,40,0.03)`）、`10px` 纵向间距、全面消除边框卡片嵌套（改用 `1px dashed #E5E7EB` 分割线与 `#F2F4F7` 柔和内嵌洞察条）。
   - KPI 卡片采用 `22×22px` 语义彩色图标方格（`#F59E0B`、`#3B82F6`、`#635BFF`、`#10B981`）+ 柔和趋势胶囊 + 虚线页脚；所有线性进度条统一替换为 `#635BFF` / `#ECEBFE` 离散微块分段条（`renderBlockMeter`）；总览内置 `7×2h` 靛紫渐变活跃时段矩阵、漏斗速率与内嵌分段模型占比列表。
-  - 新增**自定义主题色切换器**（6 个快捷色点 + 原生取色器 `#accent-color-input`），支持侧边栏一键切换强调色与动态衍生热力图/微块光谱（通过 `in oklab`），并持久化至 `${PLUGIN_DATA}/config.json`（`themeColor`）。
+  - 新增**自定义主题模式与主题色切换器**：默认 `auto` 通过 `/preload.js` 跟随 AGY 客户端主题，支持在侧边栏随时切换 **跟随 / 浅色 / 暖纸 / 深色** 四套主题（`themeMode`），搭配 6 个快捷强调色点与原生取色器 `#accent-color-input`（`themeColor`，通过 `in oklab` 动态衍生微块与热力图色阶），双字段均经严格校验后持久化至 `${PLUGIN_DATA}/config.json`。
 
 ---
 

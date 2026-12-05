@@ -30,7 +30,7 @@
    - 自动只读探测系统代理（WinINET / `scutil`）、用户级环境变量完整度与本机 `127.0.0.1` 常见代理端口，并提供一键 TCP 连通性与 Google API `HTTP CONNECT` 隧道验证。
    - **强制回环保护与重启提示**：自动确保 `NO_PROXY` 包含 `localhost,127.0.0.1,::1`，并在 Electron 单实例未完全重启时显示明确退出重开横幅。
    - **零客户端修改的免 TUN 方案**：自动生成并支持复制/下载独立启动脚本（`launch-agy-proxy.bat`、`launch-agy-proxy.ps1`、`apply-user-env.ps1`、`clear-user-env.ps1`、`agy-proxy-env.sh`），**绝不做 DLL 注入或 MITM TLS 流量劫持**。
-7. **Crisp Light Bento 工作台 & 自定义主题色**：采用冷灰白画布 `#F6F7F9` 搭配纯白卡片 `#FFFFFF`（`border-[#EAECEF]`、零嵌套虚线分割 `#E5E7EB`、`#F2F4F7` 内嵌洞察条）、4 枚彩色语义图标方块、品牌靛蓝 `#635BFF` / `#ECEBFE` 离散微块进度条，支持侧边栏一键切换预设/自定义主题强调色（含热力图与微块实时联动及本地持久化）和 `/preload.js` 宿主深浅色原生同步。
+7. **Crisp Light Bento 工作台 & 自定义主题/主题色**：采用冷灰白画布 `#F6F7F9` 搭配纯白卡片 `#FFFFFF`（`border-[#EAECEF]`、零嵌套虚线分割 `#E5E7EB`、`#F2F4F7` 内嵌洞察条）、4 枚彩色语义图标方块、品牌靛蓝 `#635BFF` / `#ECEBFE` 离散微块进度条；默认通过 `/preload.js` 原生跟随 AGY 客户端深/浅色主题，并支持侧边栏随时切换 **跟随 / 浅色 / 暖纸 / 深色** 四种界面主题及自定义强调色（含热力图与微块实时联动及本地持久化）。
 
 ---
 

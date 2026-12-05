@@ -77,6 +77,8 @@ test('sidecar HTTP server v2 serves UI, /preload.js, ETag telemetry, processes, 
     assert.match(html, /<meta name="color-scheme" content="light dark"/);
     assert.match(html, /bento-shell/);
     assert.match(html, /overview-heatmap-wrap/);
+    assert.match(html, /theme-mode-group/);
+    assert.match(html, /data-theme-mode="paper"/);
     assert.match(html, /accent-picker/);
     assert.match(html, /accent-color-input/);
     assert.match(html, /stroke-width="1\.5"/);
@@ -106,6 +108,7 @@ test('sidecar HTTP server v2 serves UI, /preload.js, ETag telemetry, processes, 
     assert.match(js, /startViewTransition/);
     assert.match(js, /renderBlockMeter/);
     assert.match(js, /renderOverviewHeatmap/);
+    assert.match(js, /applyThemeMode/);
     assert.match(js, /applyThemeColor/);
     assert.match(js, /--heat-pct/);
 
@@ -143,6 +146,7 @@ test('sidecar HTTP server v2 serves UI, /preload.js, ETag telemetry, processes, 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         currency: 'CNY',
+        themeMode: 'dark',
         themeColor: '#10b981',
         modelPricingOverrides: {
           'gemini-4-pro': { inputPer1M: 999, cacheReadPer1M: 88, outputPer1M: 9999 },
@@ -151,6 +155,7 @@ test('sidecar HTTP server v2 serves UI, /preload.js, ETag telemetry, processes, 
     })).json();
     assert.equal(postCfg.ok, true);
     assert.equal(postCfg.config.currency, 'CNY');
+    assert.equal(postCfg.config.themeMode, 'dark');
     assert.equal(postCfg.config.themeColor, '#10b981');
     assert.equal('modelPricingOverrides' in postCfg.config, false);
 

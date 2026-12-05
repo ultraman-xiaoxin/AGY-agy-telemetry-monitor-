@@ -6,6 +6,8 @@
     scope: 'current',
     range: 'session',
     currency: null,
+    themeMode: 'auto',
+    themeModeLoaded: false,
     themeColor: null,
     heatmapMetric: 'requests',
     callSearch: '',
@@ -79,11 +81,17 @@
     return f(path, init);
   }
 
-  // ---------- Native AGY Client Theme Sync ----------
+  // ---------- Native AGY Client Theme Sync + Custom Theme Mode ----------
+  const THEME_MODE_LABELS = {
+    light: '浅色主题',
+    paper: '暖纸主题',
+    dark: '深色主题',
+  };
+
   function syncScheme() {
     const rootStyle = document.documentElement.style;
     const hasHostBg = Boolean(rootStyle.getPropertyValue('--background'));
-    let theme = null;
+    let detected = 'light';
 
     if (hasHostBg) {
       const probe = document.createElement('span');
@@ -96,24 +104,66 @@
         const scale = c.startsWith('color(') ? 1 : 255;
         const [r, g, b] = nums.slice(0, 3).map((v) => v / scale);
         const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        theme = lum < 0.5 ? 'dark' : 'light';
+        detected = lum < 0.5 ? 'dark' : 'light';
       }
     } else if (window.matchMedia) {
-      theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      detected = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     }
 
-    if (theme && document.documentElement.dataset.theme !== theme) {
-      document.documentElement.dataset.theme = theme;
+    const effective = state.themeMode === 'auto' ? detected : state.themeMode;
+    if (effective && document.documentElement.dataset.theme !== effective) {
+      document.documentElement.dataset.theme = effective;
     }
+
+    $$('#theme-mode-group button').forEach((btn) => {
+      const match = btn.dataset.themeMode === state.themeMode;
+      btn.classList.toggle('active', match);
+      btn.setAttribute('aria-pressed', match ? 'true' : 'false');
+    });
+
     const badge = $('#theme-badge');
     if (badge) {
-      badge.textContent = hasHostBg
-        ? `跟随 AGY 主题 (${theme === 'dark' ? '深色' : '浅色'})`
-        : `跟随系统主题 (${theme === 'dark' ? '深色' : '浅色'})`;
+      if (state.themeMode === 'auto') {
+        badge.textContent = hasHostBg
+          ? `跟随 AGY 主题 (${detected === 'dark' ? '深色' : '浅色'})`
+          : `跟随系统主题 (${detected === 'dark' ? '深色' : '浅色'})`;
+      } else {
+        badge.textContent = `已自定义 · ${THEME_MODE_LABELS[state.themeMode] || state.themeMode}`;
+      }
     }
   }
 
-  syncScheme();
+  function applyThemeMode(mode, markLoaded = true) {
+    const clean = mode === 'light' || mode === 'paper' || mode === 'dark' ? mode : 'auto';
+    state.themeMode = clean;
+    if (markLoaded) state.themeModeLoaded = true;
+    try {
+      localStorage.setItem('agy_tm_theme_mode', clean);
+    } catch {
+      // Ignore storage errors inside restricted iframes
+    }
+    syncScheme();
+  }
+
+  async function persistThemeMode(mode) {
+    try {
+      await sidecarFetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ themeMode: mode }),
+      });
+    } catch {
+      // Keep UI state even if background persistence fails
+    }
+  }
+
+  try {
+    const cachedMode = localStorage.getItem('agy_tm_theme_mode');
+    if (cachedMode) applyThemeMode(cachedMode, false);
+    else syncScheme();
+  } catch {
+    syncScheme();
+  }
   new MutationObserver(() => syncScheme()).observe(document.documentElement, {
     attributes: true,
     attributeFilter: ['style'],
@@ -140,6 +190,14 @@
       root.style.setProperty('--brand', clean);
       root.dataset.customAccent = '1';
     }
+    $$('#theme-mode-group button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.themeMode || 'auto';
+        applyThemeMode(mode, true);
+        void persistThemeMode(mode);
+      });
+    });
+
     $$('#accent-picker .accent-dot').forEach((btn) => {
       const match = (btn.dataset.accent || '').toLowerCase() === clean;
       btn.classList.toggle('active', match);
@@ -824,6 +882,9 @@
   function renderSnapshot(snap) {
     state.snapshot = snap;
     if (!state.currency) state.currency = snap.config.currency;
+    if (!state.themeModeLoaded && snap.config?.themeMode) {
+      applyThemeMode(snap.config.themeMode, true);
+    }
     if (!state.themeColor && snap.config?.themeColor) {
       applyThemeColor(snap.config.themeColor);
     }
@@ -1375,6 +1436,14 @@
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
+    });
+
+    $$('#theme-mode-group button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.themeMode || 'auto';
+        applyThemeMode(mode, true);
+        void persistThemeMode(mode);
+      });
     });
 
     $$('#accent-picker .accent-dot').forEach((btn) => {
